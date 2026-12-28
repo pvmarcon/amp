@@ -77,7 +77,7 @@ Antes de commitar, leia todos os arquivos em `.changes/*.md` (e `CHANGES.md`) e 
 
 ### Pilar 3 — Saúde de Contexto (Tamanho de Arquivo)
 - Arquivos-alvo entre **150–450 linhas** com responsabilidade coesa (cabem inteiros em 1 leitura sem truncar).
-- Se um arquivo alterado ultrapassar **~500 linhas** acumulando múltiplas telas/responsabilidades, registrar sugestão (ou fatiar antes do commit se já estiver dificultando manutenção).
+- **Autonomia de extração para executores:** sempre que uma alteração levar um arquivo sob sua posse acima de **~450–500 linhas** (acumulando múltiplas seções, abas ou sheets), o executor **deve** extrair subcomponentes coesos para arquivos irmãos **no mesmo pacote** (ex.: `SearchDiscoveryComponents.kt`, `NowPlayingQueueTab.kt`, `SettingsServerSection.kt`), mantendo as assinaturas públicas intactas e registrando os novos arquivos no `.changes/<escopo>.md` — sem invadir pacotes ou arquivos de outros agentes paralelos.
 
 ### Pilar 4 — Invariantes em Tipos & Segurança de Runtime
 - Estados e erros modelados com `sealed interface` / `enum` / `Result<T>` em vez de flags booleanas soltas ou strings mágicas.
@@ -97,13 +97,14 @@ Antes de commitar, leia todos os arquivos em `.changes/*.md` (e `CHANGES.md`) e 
 
 ---
 
-## 5. Veredito & Encerramento do Ciclo
+## 5. Ordem Canônica de Validação & Encerramento do Ciclo
 
-O revisor emite um veredito objetivo antes dos commits:
+A auditoria estática e o compilador/testes são complementares — nunca pule nenhum passo:
 
-- **`APROVADO`** (zero bloqueadores Críticos ou Importantes):
-  1. Usar os manifestos em `.changes/*.md` como roteiro para criar **commits modulares** (Conventional Commits por domínio/camada).
-  2. Executar `rm -rf .changes CHANGES.md` para renovar o ciclo limpo para a próxima sessão.
-- **`AJUSTES NECESSÁRIOS`**:
-  - Listar cada achado com **Severidade** (`Crítico` | `Importante` | `Sugestão`), **Local** (`Arquivo :: Símbolo :: Linha`), **Motivo** e **Correção objetiva**.
-  - Corrigir todos os itens `Crítico` e `Importante`, re-rodar testes e só então commitar e limpar `.changes/`.
+1. **Auditoria Estática AI-Native:** ler todos os `.changes/*.md` + `git diff --stat` + trechos críticos de `git diff`, validando os 6 pilares e quaisquer riscos/dependências externas sinalizadas pelos executores (ex.: `<queries>` no `AndroidManifest.xml`).
+2. **Compilação & Testes JVM:** executar `./gradlew testDebugUnitTest assembleDebug --no-daemon` para capturar erros de tipo, shadowing, DI (Hilt/KSP) e regressões de comportamento.
+3. **Veredito:**
+   - **`AJUSTES NECESSÁRIOS`:** listar cada achado com **Severidade** (`Crítico` | `Importante` | `Sugestão`), **Local** (`Arquivo :: Símbolo :: Linha`), **Motivo** e **Correção objetiva**; corrigir todos os `Crítico`/`Importante` e re-rodar o passo 2.
+   - **`APROVADO`** (zero bloqueadores + build e testes 100% verdes):
+     1. Usar os manifestos em `.changes/*.md` como roteiro para criar **commits modulares** (Conventional Commits por domínio/camada).
+     2. Executar `rm -rf .changes CHANGES.md` para renovar o ciclo limpo para a próxima sessão.
