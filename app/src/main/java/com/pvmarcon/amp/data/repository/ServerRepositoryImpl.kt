@@ -2,8 +2,10 @@ package com.pvmarcon.amp.data.repository
 
 import com.pvmarcon.amp.data.local.db.AmpDatabase
 import com.pvmarcon.amp.data.local.prefs.UserPreferencesStore
+import com.pvmarcon.amp.data.network.ActiveServerUrlResolver
 import com.pvmarcon.amp.data.remote.subsonic.SubsonicApi
 import com.pvmarcon.amp.data.remote.subsonic.SubsonicAuth
+import com.pvmarcon.amp.domain.model.ActiveEndpointInfo
 import com.pvmarcon.amp.domain.model.ConnectionResult
 import com.pvmarcon.amp.domain.model.ServerConfig
 import com.pvmarcon.amp.domain.model.StreamQualitySettings
@@ -12,6 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -23,7 +27,8 @@ import javax.inject.Singleton
 class ServerRepositoryImpl @Inject constructor(
     private val userPreferencesStore: UserPreferencesStore,
     private val subsonicApi: SubsonicApi,
-    private val database: AmpDatabase
+    private val database: AmpDatabase,
+    private val activeServerUrlResolver: ActiveServerUrlResolver
 ) : ServerRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -33,6 +38,11 @@ class ServerRepositoryImpl @Inject constructor(
         scope.launch {
             userPreferencesStore.serverConfig.collect { config ->
                 cachedConfig.set(config)
+                if (config == null) {
+                    activeServerUrlResolver.reset()
+                } else {
+                    activeServerUrlResolver.resolveActiveBaseUrl(config)
+                }
             }
         }
     }
@@ -41,6 +51,17 @@ class ServerRepositoryImpl @Inject constructor(
 
     override val streamQualitySettings: Flow<StreamQualitySettings> =
         userPreferencesStore.streamQualitySettings
+
+    override val activeEndpointInfo: StateFlow<ActiveEndpointInfo?> =
+        activeServerUrlResolver.activeEndpointInfo
+
+    override suspend fun resolveActiveBaseUrl(forceRefresh: Boolean): String? {
+        val config = cachedConfig.get() ?: userPreferencesStore.serverConfig.first() ?: return null
+        return activeServerUrlResolver.resolveActiveBaseUrl(
+            config = config,
+            forceRefresh = forceRefresh
+        )
+    }
 
     override suspend fun testConnection(config: ServerConfig): ConnectionResult {
         if (config.isDemoMode) {
@@ -82,20 +103,28 @@ class ServerRepositoryImpl @Inject constructor(
     }
 
     override suspend fun saveServerConfig(config: ServerConfig) {
+        val normalizedLocal = config.localBaseUrl
+            ?.let { SubsonicAuth.normalizeBaseUrl(it) }
+            ?.takeIf { it.isNotBlank() }
         val normalized = config.copy(
             baseUrl = SubsonicAuth.normalizeBaseUrl(config.baseUrl),
+            localBaseUrl = normalizedLocal,
             isDemoMode = false
         )
         cachedConfig.set(normalized)
+        activeServerUrlResolver.clearCache()
         userPreferencesStore.saveServerConfig(normalized)
+        activeServerUrlResolver.resolveActiveBaseUrl(normalized, forceRefresh = true)
     }
 
     override suspend fun enableDemoMode() {
+        activeServerUrlResolver.clearCache()
         userPreferencesStore.enableDemoMode()
     }
 
     override suspend fun disconnect() {
         cachedConfig.set(null)
+        activeServerUrlResolver.reset()
         userPreferencesStore.clearServerConfig()
         withContext(Dispatchers.IO) {
             database.songDao().deleteAll()
@@ -114,9 +143,15 @@ class ServerRepositoryImpl @Inject constructor(
         if (coverArtId.isNullOrBlank()) return null
         val config = cachedConfig.get() ?: return null
         if (config.isDemoMode || coverArtId.startsWith("demo-")) return null
+        val activeUrl = activeEndpointInfo.value?.activeUrl?.takeIf { it.isNotBlank() } ?: config.baseUrl
+        val effectiveConfig = if (activeUrl != config.baseUrl) {
+            config.copy(baseUrl = activeUrl)
+        } else {
+            config
+        }
         return runCatching {
             SubsonicAuth.buildCoverArtUrl(
-                config = config,
+                config = effectiveConfig,
                 coverArtId = coverArtId,
                 sizePx = sizePx
             )

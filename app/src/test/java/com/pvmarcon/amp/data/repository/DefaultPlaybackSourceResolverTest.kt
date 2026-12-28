@@ -1,5 +1,6 @@
 package com.pvmarcon.amp.data.repository
 
+import com.pvmarcon.amp.domain.model.AudioQualityInfo
 import com.pvmarcon.amp.domain.model.AuthMode
 import com.pvmarcon.amp.domain.model.DownloadStatus
 import com.pvmarcon.amp.domain.model.NetworkType
@@ -129,5 +130,60 @@ class DefaultPlaybackSourceResolverTest {
         )
 
         assertNull(resolved)
+    }
+
+    @Test
+    fun `formats quality badge for offline files with and without bitrate`() {
+        val songWithoutBitrate = baseSong.copy(
+            quality = AudioQualityInfo(format = "flac", bitRateKbps = null)
+        )
+        assertEquals(
+            "Offline · FLAC",
+            DefaultPlaybackSourceResolver.formatQualityBadge(
+                song = songWithoutBitrate,
+                profile = TranscodingProfile(format = "opus", maxBitRateKbps = 192),
+                isOffline = true
+            )
+        )
+
+        val songWithBitrate = baseSong.copy(
+            quality = AudioQualityInfo(format = "opus", bitRateKbps = 192)
+        )
+        assertEquals(
+            "Offline · OPUS · 192 kbps",
+            DefaultPlaybackSourceResolver.formatQualityBadge(
+                song = songWithBitrate,
+                profile = null,
+                isOffline = true
+            )
+        )
+    }
+
+    @Test
+    fun `formats quality badge for transcoded stream`() {
+        val flacSong = baseSong.copy(
+            quality = AudioQualityInfo(format = "flac", bitRateKbps = 1411)
+        )
+        val badge = DefaultPlaybackSourceResolver.formatQualityBadge(
+            song = flacSong,
+            profile = TranscodingProfile(format = "opus", maxBitRateKbps = 192),
+            isOffline = false
+        )
+
+        assertEquals("FLAC → OPUS 192 kbps", badge)
+    }
+
+    @Test
+    fun `formats quality badge for original raw stream`() {
+        val flacSong = baseSong.copy(
+            quality = AudioQualityInfo(format = "flac", bitRateKbps = 1411)
+        )
+        val badge = DefaultPlaybackSourceResolver.formatQualityBadge(
+            song = flacSong,
+            profile = TranscodingProfile(format = "raw", maxBitRateKbps = 0),
+            isOffline = false
+        )
+
+        assertEquals("FLAC · 1411 kbps", badge)
     }
 }

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pvmarcon.amp.domain.model.AuthMode
+import com.pvmarcon.amp.domain.model.ReplayGainMode
 import com.pvmarcon.amp.domain.model.ServerConfig
 import com.pvmarcon.amp.domain.model.StreamQualitySettings
 import com.pvmarcon.amp.domain.model.TranscodingProfile
@@ -25,6 +26,8 @@ class UserPreferencesStore @Inject constructor(
 
     private object Keys {
         val BASE_URL = stringPreferencesKey("server_base_url")
+        val LOCAL_BASE_URL = stringPreferencesKey("server_local_base_url")
+        val AUTO_SWITCH_LOCAL_URL = booleanPreferencesKey("server_auto_switch_local_url")
         val USERNAME = stringPreferencesKey("server_username")
         val PASSWORD_OR_API_KEY = stringPreferencesKey("server_password_or_api_key")
         val AUTH_MODE = stringPreferencesKey("server_auth_mode")
@@ -34,7 +37,12 @@ class UserPreferencesStore @Inject constructor(
         val WIFI_MAX_BITRATE = intPreferencesKey("stream_wifi_max_bitrate")
         val CELLULAR_FORMAT = stringPreferencesKey("stream_cellular_format")
         val CELLULAR_MAX_BITRATE = intPreferencesKey("stream_cellular_max_bitrate")
+        val DOWNLOAD_FORMAT = stringPreferencesKey("stream_download_format")
+        val DOWNLOAD_MAX_BITRATE = intPreferencesKey("stream_download_max_bitrate")
         val OFFLINE_ONLY_MODE = booleanPreferencesKey("stream_offline_only_mode")
+        val DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("stream_download_wifi_only")
+        val STREAM_CACHE_LIMIT_MB = intPreferencesKey("stream_cache_limit_mb")
+        val REPLAY_GAIN_MODE = stringPreferencesKey("stream_replay_gain_mode")
 
         val DISMISSED_UPDATE_TAG = stringPreferencesKey("dismissed_update_tag")
     }
@@ -62,13 +70,18 @@ class UserPreferencesStore @Inject constructor(
                     username = prefs[Keys.USERNAME].orEmpty(),
                     passwordOrApiKey = prefs[Keys.PASSWORD_OR_API_KEY].orEmpty(),
                     authMode = authMode,
-                    isDemoMode = false
+                    isDemoMode = false,
+                    localBaseUrl = prefs[Keys.LOCAL_BASE_URL]?.takeIf { it.isNotBlank() },
+                    autoSwitchLocalUrl = prefs[Keys.AUTO_SWITCH_LOCAL_URL] ?: true
                 )
             }
         }
     }
 
     val streamQualitySettings: Flow<StreamQualitySettings> = context.ampUserPrefsDataStore.data.map { prefs ->
+        val replayGainMode = prefs[Keys.REPLAY_GAIN_MODE]
+            ?.let { runCatching { ReplayGainMode.valueOf(it) }.getOrNull() }
+            ?: ReplayGainMode.TRACK
         StreamQualitySettings(
             wifiProfile = TranscodingProfile(
                 format = prefs[Keys.WIFI_FORMAT] ?: "raw",
@@ -78,7 +91,14 @@ class UserPreferencesStore @Inject constructor(
                 format = prefs[Keys.CELLULAR_FORMAT] ?: "opus",
                 maxBitRateKbps = prefs[Keys.CELLULAR_MAX_BITRATE] ?: 192
             ),
-            offlineOnlyMode = prefs[Keys.OFFLINE_ONLY_MODE] ?: false
+            downloadProfile = TranscodingProfile(
+                format = prefs[Keys.DOWNLOAD_FORMAT] ?: "opus",
+                maxBitRateKbps = prefs[Keys.DOWNLOAD_MAX_BITRATE] ?: 192
+            ),
+            offlineOnlyMode = prefs[Keys.OFFLINE_ONLY_MODE] ?: false,
+            downloadWifiOnly = prefs[Keys.DOWNLOAD_WIFI_ONLY] ?: true,
+            streamCacheLimitMb = prefs[Keys.STREAM_CACHE_LIMIT_MB] ?: 1024,
+            replayGainMode = replayGainMode
         )
     }
 
@@ -89,6 +109,12 @@ class UserPreferencesStore @Inject constructor(
     suspend fun saveServerConfig(config: ServerConfig) {
         context.ampUserPrefsDataStore.edit { prefs ->
             prefs[Keys.BASE_URL] = config.baseUrl
+            if (config.localBaseUrl.isNullOrBlank()) {
+                prefs.remove(Keys.LOCAL_BASE_URL)
+            } else {
+                prefs[Keys.LOCAL_BASE_URL] = config.localBaseUrl
+            }
+            prefs[Keys.AUTO_SWITCH_LOCAL_URL] = config.autoSwitchLocalUrl
             prefs[Keys.USERNAME] = config.username
             prefs[Keys.PASSWORD_OR_API_KEY] = config.passwordOrApiKey
             prefs[Keys.AUTH_MODE] = config.authMode.name
@@ -105,6 +131,8 @@ class UserPreferencesStore @Inject constructor(
     suspend fun clearServerConfig() {
         context.ampUserPrefsDataStore.edit { prefs ->
             prefs.remove(Keys.BASE_URL)
+            prefs.remove(Keys.LOCAL_BASE_URL)
+            prefs.remove(Keys.AUTO_SWITCH_LOCAL_URL)
             prefs.remove(Keys.USERNAME)
             prefs.remove(Keys.PASSWORD_OR_API_KEY)
             prefs.remove(Keys.AUTH_MODE)
@@ -118,7 +146,12 @@ class UserPreferencesStore @Inject constructor(
             prefs[Keys.WIFI_MAX_BITRATE] = settings.wifiProfile.maxBitRateKbps
             prefs[Keys.CELLULAR_FORMAT] = settings.cellularProfile.format
             prefs[Keys.CELLULAR_MAX_BITRATE] = settings.cellularProfile.maxBitRateKbps
+            prefs[Keys.DOWNLOAD_FORMAT] = settings.downloadProfile.format
+            prefs[Keys.DOWNLOAD_MAX_BITRATE] = settings.downloadProfile.maxBitRateKbps
             prefs[Keys.OFFLINE_ONLY_MODE] = settings.offlineOnlyMode
+            prefs[Keys.DOWNLOAD_WIFI_ONLY] = settings.downloadWifiOnly
+            prefs[Keys.STREAM_CACHE_LIMIT_MB] = settings.streamCacheLimitMb
+            prefs[Keys.REPLAY_GAIN_MODE] = settings.replayGainMode.name
         }
     }
 
