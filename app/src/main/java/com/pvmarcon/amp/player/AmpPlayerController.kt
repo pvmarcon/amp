@@ -21,6 +21,7 @@ import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.PlaybackSourceResolver
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,7 +46,8 @@ class AmpPlayerController @Inject constructor(
     private val playbackSourceResolver: PlaybackSourceResolver,
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: NetworkMonitor,
+    private val nextTrackPreloader: NextTrackPreloader
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -65,8 +67,10 @@ class AmpPlayerController @Inject constructor(
     private var demoTickerJob: Job? = null
     private var realProgressJob: Job? = null
     private var loadTrackJob: Job? = null
+    private var lookaheadJob: Job? = null
     private var instantMixJob: Job? = null
 
+    private val preloadedQualityBySongId = mutableMapOf<String, String>()
     private var autoPlayState = PlaybackAutoPlayState()
 
     private var scrobbledSongId: String? = null
@@ -156,6 +160,71 @@ class AmpPlayerController @Inject constructor(
                     _playbackState.update { it.copy(isBuffering = false) }
                 }
             }
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (isDemoPlayback || reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || mediaItem == null) {
+                return
+            }
+            val controller = mediaController ?: return
+
+            if (sleepTimerManager.onTrackFinished()) {
+                autoPlayState = autoPlayState.onManualPauseOrStop()
+                realProgressJob?.cancel()
+                controller.pause()
+                _playbackState.update {
+                    it.copy(
+                        isPlaying = false,
+                        isBuffering = false
+                    )
+                }
+                return
+            }
+
+            val nextIdx = GaplessLookaheadPlanner.resolveAutoTransitionIndex(
+                queueState = queueState,
+                transitionedMediaId = mediaItem.mediaId
+            ) ?: return
+
+            val nextSong = queueState.queue.getOrNull(nextIdx) ?: return
+            queueState = QueueManager.selectIndex(queueState, nextIdx)
+
+            fadeInActiveForCurrentTrack = currentCrossfadeSeconds > 0
+            scrobbledSongId = nextSong.id
+            hasSubmittedScrobble = false
+
+            val durationMs = controller.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+                ?: ((nextSong.durationSeconds.coerceAtLeast(1)) * 1000L)
+            val qualityBadge = preloadedQualityBySongId.remove(nextSong.id) ?: nextSong.quality.badgeLabel
+
+            applyPlaybackVolume(nextSong, positionMs = 0L, durationMs = durationMs)
+
+            _playbackState.update { state ->
+                state.copy(
+                    currentSong = nextSong,
+                    queue = queueState.queue,
+                    currentIndex = queueState.currentIndex,
+                    durationMs = durationMs,
+                    positionMs = 0L,
+                    activeQualityLabel = qualityBadge,
+                    isBuffering = false,
+                    isPlaying = true,
+                    errorMessage = null
+                )
+            }
+
+            // Notify server that playback started (Now Playing scrobble)
+            scope.launch(Dispatchers.IO) {
+                runCatching { libraryRepository.scrobble(nextSong.id, submission = false) }
+            }
+
+            // Trim already-played media items before current index to keep lookahead bounded
+            val currentIdx = controller.currentMediaItemIndex
+            if (currentIdx > 0) {
+                controller.removeMediaItems(0, currentIdx)
+            }
+
+            scheduleNextTrackLookahead()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -280,6 +349,7 @@ class AmpPlayerController @Inject constructor(
     fun toggleShuffle() {
         queueState = QueueManager.toggleShuffle(queueState)
         syncQueueToState()
+        scheduleNextTrackLookahead()
     }
 
     fun cycleRepeatMode() {
@@ -290,6 +360,7 @@ class AmpPlayerController @Inject constructor(
             positionMs = _playbackState.value.positionMs,
             durationMs = _playbackState.value.durationMs
         )
+        scheduleNextTrackLookahead()
     }
 
     fun playNext(song: Song) {
@@ -298,6 +369,8 @@ class AmpPlayerController @Inject constructor(
         syncQueueToState()
         if (wasEmpty) {
             playCurrentTrack()
+        } else {
+            scheduleNextTrackLookahead()
         }
     }
 
@@ -307,12 +380,15 @@ class AmpPlayerController @Inject constructor(
         syncQueueToState()
         if (wasEmpty) {
             playCurrentTrack()
+        } else {
+            scheduleNextTrackLookahead()
         }
     }
 
     fun reorderQueue(fromIndex: Int, toIndex: Int) {
         queueState = QueueManager.reorder(queueState, fromIndex, toIndex)
         syncQueueToState()
+        scheduleNextTrackLookahead()
     }
 
     fun removeFromQueue(index: Int) {
@@ -324,6 +400,8 @@ class AmpPlayerController @Inject constructor(
             stopPlayback()
         } else if (removedCurrent) {
             playCurrentTrack()
+        } else {
+            scheduleNextTrackLookahead()
         }
     }
 
@@ -418,6 +496,7 @@ class AmpPlayerController @Inject constructor(
         val song = queueState.currentSong ?: return
 
         loadTrackJob?.cancel()
+        lookaheadJob?.cancel()
         demoTickerJob?.cancel()
         realProgressJob?.cancel()
 
@@ -448,12 +527,24 @@ class AmpPlayerController @Inject constructor(
         loadTrackJob = scope.launch {
             val networkType = networkMonitor.networkType.value
             val resolvedSource = withContext(Dispatchers.IO) {
-                runCatching { playbackSourceResolver.resolvePlaybackSource(song, networkType) }.getOrNull()
+                try {
+                    playbackSourceResolver.resolvePlaybackSource(song, networkType)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    null
+                }
             }
             val resolvedUri = resolvedSource?.uri
             val qualityBadge = resolvedSource?.qualityBadge ?: song.quality.badgeLabel
             val isDemoServer = withContext(Dispatchers.IO) {
-                runCatching { serverRepository.serverConfig.firstOrNull()?.isDemoMode == true }.getOrDefault(false)
+                try {
+                    serverRepository.serverConfig.firstOrNull()?.isDemoMode == true
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    false
+                }
             }
 
             val isDemoUri = resolvedUri?.scheme.equals(DEMO_SCHEME, ignoreCase = true)
@@ -480,6 +571,8 @@ class AmpPlayerController @Inject constructor(
 
     private fun startDemoPlayback(song: Song, durationMs: Long, qualityBadge: String) {
         isDemoPlayback = true
+        lookaheadJob?.cancel()
+        nextTrackPreloader.cancel()
         autoPlayState = autoPlayState.onManualPauseOrStop()
         mediaController?.pause()
 
@@ -539,23 +632,7 @@ class AmpPlayerController @Inject constructor(
             return
         }
 
-        val artworkUrl = serverRepository.buildCoverArtUrl(song.coverArtId, sizePx = 600)
-        val metadata = MediaMetadata.Builder()
-            .setTitle(song.title)
-            .setArtist(song.artist)
-            .setAlbumTitle(song.album)
-            .apply {
-                if (!artworkUrl.isNullOrBlank()) {
-                    setArtworkUri(Uri.parse(artworkUrl))
-                }
-            }
-            .build()
-
-        val mediaItem = MediaItem.Builder()
-            .setMediaId(song.id)
-            .setUri(uri)
-            .setMediaMetadata(metadata)
-            .build()
+        val mediaItem = buildMediaItem(song, uri)
 
         applyPlaybackVolume(song, positionMs = 0L, durationMs = fallbackDurationMs)
         controller.setMediaItem(mediaItem, /* resetPosition = */ true)
@@ -572,6 +649,120 @@ class AmpPlayerController @Inject constructor(
                 activeQualityLabel = qualityBadge,
                 errorMessage = null
             )
+        }
+
+        scheduleNextTrackLookahead()
+    }
+
+    private fun buildMediaItem(song: Song, uri: Uri): MediaItem {
+        val artworkUrl = serverRepository.buildCoverArtUrl(song.coverArtId, sizePx = 600)
+        val metadata = MediaMetadata.Builder()
+            .setTitle(song.title)
+            .setArtist(song.artist)
+            .setAlbumTitle(song.album)
+            .apply {
+                if (!artworkUrl.isNullOrBlank()) {
+                    setArtworkUri(Uri.parse(artworkUrl))
+                }
+            }
+            .build()
+
+        return MediaItem.Builder()
+            .setMediaId(song.id)
+            .setUri(uri)
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
+    private fun scheduleNextTrackLookahead() {
+        lookaheadJob?.cancel()
+        val controller = mediaController
+        if (isDemoPlayback || controller == null || !controller.isConnected || controller.mediaItemCount == 0) {
+            nextTrackPreloader.cancel()
+            return
+        }
+
+        val nextIdx = QueueManager.nextIndex(
+            currentIndex = queueState.currentIndex,
+            size = queueState.queue.size,
+            repeatMode = queueState.repeatMode,
+            isManualSkip = false
+        )
+
+        if (nextIdx == null) {
+            nextTrackPreloader.cancel()
+            val currentMediaIdx = controller.currentMediaItemIndex
+            val mediaIds = List(controller.mediaItemCount) { controller.getMediaItemAt(it).mediaId }
+            val clearAction = GaplessLookaheadPlanner.planLookaheadAction(
+                currentMediaIndex = currentMediaIdx,
+                mediaItemIds = mediaIds,
+                desiredNextSongId = null
+            )
+            if (clearAction is GaplessLookaheadPlanner.LookaheadAction.ClearAfter) {
+                controller.removeMediaItems(clearAction.fromIndex, clearAction.toIndexExclusive)
+            }
+            return
+        }
+
+        val nextSong = queueState.queue.getOrNull(nextIdx) ?: return
+        val expectedCurrentSongId = queueState.currentSong?.id
+
+        lookaheadJob = scope.launch {
+            val networkType = networkMonitor.networkType.value
+            val resolved = withContext(Dispatchers.IO) {
+                try {
+                    playbackSourceResolver.resolvePlaybackSource(nextSong, networkType)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    null
+                }
+            } ?: return@launch
+
+            val activeController = mediaController ?: return@launch
+            if (isDemoPlayback || !activeController.isConnected || activeController.mediaItemCount == 0) {
+                return@launch
+            }
+            if (queueState.currentSong?.id != expectedCurrentSongId) return@launch
+
+            val latestNextIdx = QueueManager.nextIndex(
+                currentIndex = queueState.currentIndex,
+                size = queueState.queue.size,
+                repeatMode = queueState.repeatMode,
+                isManualSkip = false
+            )
+            if (latestNextIdx == null || queueState.queue.getOrNull(latestNextIdx)?.id != nextSong.id) {
+                return@launch
+            }
+
+            if (resolved.uri.scheme.equals(DEMO_SCHEME, ignoreCase = true)) {
+                nextTrackPreloader.cancel()
+                return@launch
+            }
+
+            preloadedQualityBySongId[nextSong.id] = resolved.qualityBadge
+            nextTrackPreloader.preload(nextSong.id, resolved.uri)
+
+            val currentMediaIdx = activeController.currentMediaItemIndex
+            val mediaIds = List(activeController.mediaItemCount) { activeController.getMediaItemAt(it).mediaId }
+            val action = GaplessLookaheadPlanner.planLookaheadAction(
+                currentMediaIndex = currentMediaIdx,
+                mediaItemIds = mediaIds,
+                desiredNextSongId = nextSong.id
+            )
+            when (action) {
+                GaplessLookaheadPlanner.LookaheadAction.NoOp -> Unit
+                is GaplessLookaheadPlanner.LookaheadAction.ClearAfter -> {
+                    activeController.removeMediaItems(action.fromIndex, action.toIndexExclusive)
+                }
+                is GaplessLookaheadPlanner.LookaheadAction.AppendNext -> {
+                    activeController.addMediaItem(buildMediaItem(nextSong, resolved.uri))
+                }
+                is GaplessLookaheadPlanner.LookaheadAction.ReplaceAfter -> {
+                    activeController.removeMediaItems(action.removeFromIndex, action.removeToIndexExclusive)
+                    activeController.addMediaItem(buildMediaItem(nextSong, resolved.uri))
+                }
+            }
         }
     }
 
@@ -646,6 +837,9 @@ class AmpPlayerController @Inject constructor(
         autoPlayState = autoPlayState.onManualPauseOrStop()
         instantMixJob?.cancel()
         loadTrackJob?.cancel()
+        lookaheadJob?.cancel()
+        nextTrackPreloader.cancel()
+        preloadedQualityBySongId.clear()
         demoTickerJob?.cancel()
         realProgressJob?.cancel()
         isDemoPlayback = false

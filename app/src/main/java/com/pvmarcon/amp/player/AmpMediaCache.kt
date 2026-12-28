@@ -41,6 +41,8 @@ class AmpMediaCache @Inject constructor(
         }
     }
 
+    internal fun getSimpleCache(): SimpleCache = getOrCreateCache()
+
     fun createCacheDataSourceFactory(upstreamFactory: DataSource.Factory): DataSource.Factory {
         return CacheDataSource.Factory()
             .setCache(getOrCreateCache())

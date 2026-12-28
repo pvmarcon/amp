@@ -1,6 +1,7 @@
 package com.pvmarcon.amp.player
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -12,8 +13,11 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -65,6 +69,9 @@ class AmpMediaService : MediaLibraryService() {
 
     @Inject
     lateinit var ampAudioEffectsController: AmpAudioEffectsController
+
+    @Inject
+    lateinit var rustDspAudioProcessor: RustDspAudioProcessor
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var mediaLibrarySession: MediaLibrarySession? = null
@@ -276,11 +283,32 @@ class AmpMediaService : MediaLibraryService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
-        val renderersFactory = DefaultRenderersFactory(this)
-            .setEnableAudioFloatOutput(true)
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean
+            ): AudioSink {
+                return DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(true)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(arrayOf(rustDspAudioProcessor))
+                    .build()
+            }
+        }.setEnableAudioFloatOutput(true)
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                MIN_BUFFER_MS,
+                MAX_BUFFER_MS,
+                BUFFER_FOR_PLAYBACK_MS,
+                BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
+            )
+            .build()
 
         val player = ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
@@ -288,16 +316,30 @@ class AmpMediaService : MediaLibraryService() {
                 pauseAtEndOfMediaItems = false
             }
 
+        if (RustDspNative.isAvailable) {
+            rustDspAudioProcessor.updateConfig(currentAudioEnhancementMode)
+        }
+
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
-                    ampAudioEffectsController.attach(audioSessionId, currentAudioEnhancementMode)
+                    val platformMode = if (RustDspNative.isAvailable) {
+                        AudioEnhancementMode.NATURAL
+                    } else {
+                        currentAudioEnhancementMode
+                    }
+                    ampAudioEffectsController.attach(audioSessionId, platformMode)
                 }
             }
         })
 
         if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
-            ampAudioEffectsController.attach(player.audioSessionId, currentAudioEnhancementMode)
+            val platformMode = if (RustDspNative.isAvailable) {
+                AudioEnhancementMode.NATURAL
+            } else {
+                currentAudioEnhancementMode
+            }
+            ampAudioEffectsController.attach(player.audioSessionId, platformMode)
         }
 
         serviceScope.launch {
@@ -306,7 +348,12 @@ class AmpMediaService : MediaLibraryService() {
                 .distinctUntilChanged()
                 .collect { mode ->
                     currentAudioEnhancementMode = mode
-                    ampAudioEffectsController.updateMode(mode)
+                    if (RustDspNative.isAvailable) {
+                        rustDspAudioProcessor.updateConfig(mode)
+                        ampAudioEffectsController.updateMode(AudioEnhancementMode.NATURAL)
+                    } else {
+                        ampAudioEffectsController.updateMode(mode)
+                    }
                 }
         }
 
@@ -494,5 +541,10 @@ class AmpMediaService : MediaLibraryService() {
         const val ALBUM_PREFIX = "album:"
         const val PLAYLIST_PREFIX = "playlist:"
         const val SONG_PREFIX = "song:"
+
+        private const val MIN_BUFFER_MS = 15_000
+        private const val MAX_BUFFER_MS = 60_000
+        private const val BUFFER_FOR_PLAYBACK_MS = 1_000
+        private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
     }
 }

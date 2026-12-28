@@ -41,3 +41,7 @@
 # Media3
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
+
+# Rust DSP JNI bridge (preserve exact class and native method names for libamp_dsp.so)
+-keep class com.pvmarcon.amp.player.RustDspNative { *; }
+
