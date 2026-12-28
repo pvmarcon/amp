@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Sleek music waveform / amp equalizer bars centered in safe zone -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M31,48 C31,45.79 32.79,44 35,44 C37.21,44 39,45.79 39,48 L39,60 C39,62.21 37.21,64 35,64 C32.79,64 31,62.21 31,60 Z" />
+    <path
+        android:fillColor="#818CF8"
+        android:pathData="M42,38 C42,35.79 43.79,34 46,34 C48.21,34 50,35.79 50,38 L50,70 C50,72.21 48.21,74 46,74 C43.79,74 42,72.21 42,70 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M53,29 C53,26.79 54.79,25 57,25 C59.21,25 61,26.79 61,29 L61,79 C61,81.21 59.21,83 57,83 C54.79,83 53,81.21 53,79 Z" />
+    <path
+        android:fillColor="#818CF8"
+        android:pathData="M64,41 C64,38.79 65.79,37 68,37 C70.21,37 72,38.79 72,41 L72,67 C72,69.21 70.21,71 68,71 C65.79,71 64,69.21 64,67 Z" />
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M75,49 C75,46.79 76.79,45 79,45 C81.21,45 83,46.79 83,49 L83,59 C83,61.21 81.21,63 79,63 C76.79,63 75,61.21 75,59 Z" />
+</vector>
