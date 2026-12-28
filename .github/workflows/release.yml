@@ -32,6 +32,51 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "rust/amp-dsp -> target"
+
+      - name: Run Rust DSP unit tests
+        run: cargo test --manifest-path rust/amp-dsp/Cargo.toml
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Build native Rust DSP library for Android
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${ANDROID_NDK_HOME:-}" || ! -d "${ANDROID_NDK_HOME:-}" ]]; then
+            if [[ -n "${ANDROID_NDK_LATEST_HOME:-}" && -d "${ANDROID_NDK_LATEST_HOME}" ]]; then
+              export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME}"
+            elif [[ -n "${ANDROID_HOME:-}" && -d "${ANDROID_HOME}/ndk" ]]; then
+              NDK_DIR="$(find "${ANDROID_HOME}/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+              if [[ -n "${NDK_DIR}" ]]; then
+                export ANDROID_NDK_HOME="${NDK_DIR}"
+              fi
+            fi
+          fi
+
+          if [[ -z "${ANDROID_NDK_HOME:-}" || ! -d "${ANDROID_NDK_HOME}" ]]; then
+            echo "::error::ANDROID_NDK_HOME could not be detected on runner."
+            exit 1
+          fi
+
+          echo "Using ANDROID_NDK_HOME=${ANDROID_NDK_HOME}"
+
+          cargo ndk \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -o app/src/main/jniLibs \
+            build --manifest-path rust/amp-dsp/Cargo.toml --release
+
       - name: Compute release version and monotonic versionCode
         id: version
         shell: bash
