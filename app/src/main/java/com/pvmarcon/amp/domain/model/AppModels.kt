@@ -18,6 +18,20 @@ sealed interface ConnectionResult {
     data class Error(val message: String) : ConnectionResult
 }
 
+enum class LibraryDiagnosticSeverity {
+    INFO,
+    WARNING,
+    ERROR
+}
+
+data class LibrarySyncDiagnostic(
+    val title: String,
+    val message: String,
+    val severity: LibraryDiagnosticSeverity,
+    val usedFallback: Boolean = false,
+    val errorCode: Int? = null
+)
+
 data class LyricsLine(
     val timeMs: Long,
     val text: String

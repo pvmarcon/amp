@@ -8,6 +8,7 @@ import com.pvmarcon.amp.domain.model.ConnectionResult
 import com.pvmarcon.amp.domain.model.DownloadStatus
 import com.pvmarcon.amp.domain.model.Genre
 import com.pvmarcon.amp.domain.model.HomeFeed
+import com.pvmarcon.amp.domain.model.LibrarySyncDiagnostic
 import com.pvmarcon.amp.domain.model.NetworkType
 import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.SearchResults
@@ -31,6 +32,8 @@ interface ServerRepository {
 }
 
 interface LibraryRepository {
+    fun observeSyncDiagnostic(): Flow<LibrarySyncDiagnostic?>
+    fun clearSyncDiagnostic()
     fun observeHomeFeed(): Flow<HomeFeed>
     fun observeAlbums(): Flow<List<Album>>
     fun observeArtists(): Flow<List<Artist>>
