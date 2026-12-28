@@ -1,5 +1,12 @@
 package com.pvmarcon.amp.ui.screens.player
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -35,11 +43,13 @@ import androidx.compose.ui.unit.dp
 import com.pvmarcon.amp.domain.model.LyricsLine
 import com.pvmarcon.amp.domain.model.SyncedLyrics
 import com.pvmarcon.amp.ui.theme.AmpColors
+import com.pvmarcon.amp.ui.theme.AmpMotion
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
 import com.pvmarcon.amp.ui.theme.AmpTextStyles
 import com.pvmarcon.amp.ui.theme.DynamicAlbumPalette
 import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
+import com.pvmarcon.amp.ui.theme.LocalReducedMotion
 import com.pvmarcon.amp.ui.theme.contrastRatio
 
 private const val MAX_PREVIEW_LINES = 5
@@ -58,21 +68,9 @@ internal fun NowPlayingLyricsCard(
     modifier: Modifier = Modifier
 ) {
     val dynamicColors = LocalDynamicAlbumColors.current
+    val reducedMotion = LocalReducedMotion.current
     val cardSurface = remember(dynamicColors.ambientTop, dynamicColors.accent) {
         deriveLyricsCardSurface(dynamicColors)
-    }
-
-    val previewLines = remember(lyrics, activeLyricIndex) {
-        if (lyrics == null || lyrics.lines.isEmpty()) {
-            emptyList()
-        } else {
-            buildLyricsPreviewWindow(
-                lines = lyrics.lines,
-                isSynced = lyrics.isSynced,
-                activeLyricIndex = activeLyricIndex,
-                maxLines = MAX_PREVIEW_LINES
-            )
-        }
     }
 
     Column(
@@ -141,11 +139,10 @@ internal fun NowPlayingLyricsCard(
         Spacer(modifier = Modifier.height(AmpSpacing.Xs))
 
         // Body: loading, live synced/plain snippet, or unavailable state
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(end = AmpSpacing.Sm),
-            verticalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
+                .padding(end = AmpSpacing.Sm)
         ) {
             when {
                 isLoadingLyrics -> {
@@ -167,7 +164,7 @@ internal fun NowPlayingLyricsCard(
                     }
                 }
 
-                lyrics == null || previewLines.isEmpty() -> {
+                lyrics == null || lyrics.lines.isEmpty() -> {
                     Text(
                         text = "Letras indisponíveis para esta faixa",
                         style = AmpTextStyles.Subhead,
@@ -176,38 +173,107 @@ internal fun NowPlayingLyricsCard(
                     )
                 }
 
-                else -> {
-                    previewLines.forEach { (index, line) ->
-                        val isActive = lyrics.isSynced && index == activeLyricIndex
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
-                        ) {
-                            if (isActive) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(3.dp)
-                                        .height(20.dp)
-                                        .clip(AmpRadii.PillShape)
-                                        .background(dynamicColors.accent)
-                                )
+                lyrics.isSynced -> {
+                    AnimatedContent(
+                        targetState = activeLyricIndex,
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                fadeIn(tween(AmpMotion.ReducedMotionDurationMs)) togetherWith
+                                    fadeOut(tween(AmpMotion.ReducedMotionDurationMs))
+                            } else if (targetState >= initialState) {
+                                (slideInVertically(tween(380, easing = AmpMotion.AmpEasing)) { it / 5 } +
+                                    fadeIn(tween(360, easing = AmpMotion.AmpEasing))) togetherWith
+                                    (slideOutVertically(tween(280, easing = AmpMotion.AmpEasing)) { -it / 5 } +
+                                        fadeOut(tween(240)))
+                            } else {
+                                (slideInVertically(tween(380, easing = AmpMotion.AmpEasing)) { -it / 5 } +
+                                    fadeIn(tween(360, easing = AmpMotion.AmpEasing))) togetherWith
+                                    (slideOutVertically(tween(280, easing = AmpMotion.AmpEasing)) { it / 5 } +
+                                        fadeOut(tween(240)))
                             }
-                            Text(
-                                text = line.text,
-                                style = AmpTextStyles.Title3,
-                                color = when {
-                                    isActive -> AmpColors.TextPrimary
-                                    !lyrics.isSynced -> AmpColors.TextPrimary.copy(alpha = 0.85f)
-                                    else -> AmpColors.TextSecondary
-                                },
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                        },
+                        label = "lyrics_card_synced_window"
+                    ) { targetActiveIndex ->
+                        val windowLines = remember(lyrics, targetActiveIndex) {
+                            buildLyricsPreviewWindow(
+                                lines = lyrics.lines,
+                                isSynced = true,
+                                activeLyricIndex = targetActiveIndex,
+                                maxLines = MAX_PREVIEW_LINES
                             )
                         }
+                        LyricsPreviewLines(
+                            previewLines = windowLines,
+                            isSynced = true,
+                            activeLyricIndex = targetActiveIndex,
+                            accentColor = dynamicColors.accent
+                        )
                     }
                 }
+
+                else -> {
+                    val plainLines = remember(lyrics) {
+                        buildLyricsPreviewWindow(
+                            lines = lyrics.lines,
+                            isSynced = false,
+                            activeLyricIndex = -1,
+                            maxLines = MAX_PREVIEW_LINES
+                        )
+                    }
+                    LyricsPreviewLines(
+                        previewLines = plainLines,
+                        isSynced = false,
+                        activeLyricIndex = -1,
+                        accentColor = dynamicColors.accent
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LyricsPreviewLines(
+    previewLines: List<Pair<Int, LyricsLine>>,
+    isSynced: Boolean,
+    activeLyricIndex: Int,
+    accentColor: Color
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
+    ) {
+        previewLines.forEach { (index, line) ->
+            val isActive = isSynced && index == activeLyricIndex
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
+            ) {
+                if (isSynced) {
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(20.dp)
+                            .graphicsLayer {
+                                alpha = if (isActive) 1f else 0f
+                            }
+                            .clip(AmpRadii.PillShape)
+                            .background(accentColor)
+                    )
+                }
+                Text(
+                    text = line.text,
+                    style = AmpTextStyles.Title3,
+                    color = when {
+                        isActive -> AmpColors.TextPrimary
+                        !isSynced -> AmpColors.TextPrimary.copy(alpha = 0.85f)
+                        else -> AmpColors.TextSecondary
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }

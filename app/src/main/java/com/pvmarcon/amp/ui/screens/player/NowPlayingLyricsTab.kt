@@ -1,8 +1,11 @@
 package com.pvmarcon.amp.ui.screens.player
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,22 +38,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.domain.model.LyricsLine
 import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.parser.LrcParser
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.theme.AmpColors
+import com.pvmarcon.amp.ui.theme.AmpMotion
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
 import com.pvmarcon.amp.ui.theme.AmpTextStyles
 import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
 import com.pvmarcon.amp.ui.theme.LocalReducedMotion
+import kotlin.math.abs
+
+private const val LYRIC_LINE_ANIMATION_MS = 380
+private const val LYRIC_SCROLL_ANIMATION_MS = 480
+private const val LYRIC_VIEWPORT_TARGET_FRACTION = 0.30f
 
 @Composable
 internal fun LyricsModeContent(
@@ -198,13 +210,46 @@ internal fun LyricsModeContent(
                     LrcParser.findActiveLineIndex(lyrics, playbackState.positionMs)
                 }
 
-                LaunchedEffect(activeLineIndex) {
+                LaunchedEffect(song.id, lyrics.isSynced, activeLineIndex) {
                     if (lyrics.isSynced && activeLineIndex >= 0) {
-                        val targetIndex = (activeLineIndex - 2).coerceAtLeast(0)
+                        val layoutInfo = listState.layoutInfo
+                        val viewportHeight = layoutInfo.viewportSize.height
+                        val targetOffsetPx = (viewportHeight * LYRIC_VIEWPORT_TARGET_FRACTION).toInt()
+
                         if (reducedMotion) {
-                            listState.scrollToItem(targetIndex)
+                            if (viewportHeight > 0) {
+                                listState.scrollToItem(
+                                    index = activeLineIndex,
+                                    scrollOffset = -targetOffsetPx
+                                )
+                            } else {
+                                listState.scrollToItem((activeLineIndex - 2).coerceAtLeast(0))
+                            }
                         } else {
-                            listState.animateScrollToItem(targetIndex)
+                            val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull {
+                                it.index == activeLineIndex
+                            }
+                            if (visibleItem != null && viewportHeight > 0) {
+                                val itemTopInViewport =
+                                    visibleItem.offset - layoutInfo.viewportStartOffset
+                                val scrollDelta = itemTopInViewport - targetOffsetPx.toFloat()
+                                if (abs(scrollDelta) >= 1f) {
+                                    listState.animateScrollBy(
+                                        value = scrollDelta,
+                                        animationSpec = tween(
+                                            durationMillis = LYRIC_SCROLL_ANIMATION_MS,
+                                            easing = AmpMotion.AmpEasing
+                                        )
+                                    )
+                                }
+                            } else if (viewportHeight > 0) {
+                                listState.animateScrollToItem(
+                                    index = activeLineIndex,
+                                    scrollOffset = -targetOffsetPx
+                                )
+                            } else {
+                                listState.animateScrollToItem((activeLineIndex - 2).coerceAtLeast(0))
+                            }
                         }
                     }
                 }
@@ -223,61 +268,123 @@ internal fun LyricsModeContent(
                         key = { index, line -> "${index}_${line.timeMs}" },
                         contentType = { _, _ -> "lyric_line" }
                     ) { index, line ->
-                        val isActive = lyrics.isSynced && index == activeLineIndex
-                        val lineAlpha = when {
-                            !lyrics.isSynced -> 0.85f
-                            isActive -> 1.0f
-                            index < activeLineIndex -> 0.36f
-                            else -> 0.44f
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(AmpRadii.SmallShape)
-                                .then(
-                                    if (lyrics.isSynced) {
-                                        Modifier.clickable(
-                                            role = Role.Button,
-                                            onClickLabel = "Ir para este verso",
-                                            onClick = { onSeekTo(line.timeMs) }
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .padding(horizontal = AmpSpacing.Xs, vertical = AmpSpacing.Xs)
-                                .testTag("now_playing_lyric_line_$index"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
-                        ) {
-                            if (isActive) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(3.dp)
-                                        .height(24.dp)
-                                        .clip(AmpRadii.PillShape)
-                                        .background(dynamicColors.accent)
-                                )
-                            }
-                            Text(
-                                text = line.text,
-                                style = if (isActive) {
-                                    AmpTextStyles.Title2
-                                } else {
-                                    AmpTextStyles.Title3
-                                },
-                                color = AmpColors.TextPrimary,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .graphicsLayer {
-                                        alpha = lineAlpha
-                                    }
-                            )
-                        }
+                        LyricLineRow(
+                            index = index,
+                            line = line,
+                            isSynced = lyrics.isSynced,
+                            activeLineIndex = activeLineIndex,
+                            accentColor = dynamicColors.accent,
+                            reducedMotion = reducedMotion,
+                            onSeekTo = onSeekTo
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LyricLineRow(
+    index: Int,
+    line: LyricsLine,
+    isSynced: Boolean,
+    activeLineIndex: Int,
+    accentColor: Color,
+    reducedMotion: Boolean,
+    onSeekTo: (Long) -> Unit
+) {
+    val isActive = isSynced && index == activeLineIndex
+    val targetAlpha = when {
+        !isSynced -> 0.85f
+        isActive -> 1.0f
+        index < activeLineIndex -> 0.34f
+        index == activeLineIndex + 1 -> 0.58f
+        else -> 0.40f
+    }
+    val animSpec = remember(reducedMotion) {
+        if (reducedMotion) {
+            tween<Float>(durationMillis = AmpMotion.ReducedMotionDurationMs)
+        } else {
+            tween<Float>(
+                durationMillis = LYRIC_LINE_ANIMATION_MS,
+                easing = AmpMotion.AmpEasing
+            )
+        }
+    }
+
+    val lineAlphaState = animateFloatAsState(
+        targetValue = targetAlpha,
+        animationSpec = animSpec,
+        label = "lyric_line_alpha"
+    )
+    val lineScaleState = animateFloatAsState(
+        targetValue = if (isActive && !reducedMotion) 1.04f else 1.0f,
+        animationSpec = animSpec,
+        label = "lyric_line_scale"
+    )
+    val indicatorAlphaState = animateFloatAsState(
+        targetValue = if (isActive) 1f else 0f,
+        animationSpec = animSpec,
+        label = "lyric_indicator_alpha"
+    )
+    val indicatorScaleYState = animateFloatAsState(
+        targetValue = if (isActive || reducedMotion) 1f else 0.4f,
+        animationSpec = animSpec,
+        label = "lyric_indicator_scale_y"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(AmpRadii.SmallShape)
+            .then(
+                if (isSynced) {
+                    Modifier.clickable(
+                        role = Role.Button,
+                        onClickLabel = "Ir para este verso",
+                        onClick = { onSeekTo(line.timeMs) }
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .padding(
+                start = AmpSpacing.Xs,
+                end = AmpSpacing.Md,
+                top = AmpSpacing.Xs,
+                bottom = AmpSpacing.Xs
+            )
+            .testTag("now_playing_lyric_line_$index"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
+    ) {
+        if (isSynced) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(24.dp)
+                    .graphicsLayer {
+                        alpha = indicatorAlphaState.value
+                        scaleY = indicatorScaleYState.value
+                    }
+                    .clip(AmpRadii.PillShape)
+                    .background(accentColor)
+            )
+        }
+        Text(
+            text = line.text,
+            style = AmpTextStyles.Title2,
+            color = AmpColors.TextPrimary,
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer {
+                    alpha = lineAlphaState.value
+                    val scale = lineScaleState.value
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                }
+        )
     }
 }
