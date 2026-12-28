@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -112,6 +113,8 @@ import com.pvmarcon.amp.domain.parser.LrcParser
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.components.AudioQualityBadge
 import com.pvmarcon.amp.ui.components.formatDurationMs
+import com.pvmarcon.amp.ui.share.ShareCardBottomSheet
+import com.pvmarcon.amp.ui.share.ShareCardData
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpMotion
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -142,6 +145,7 @@ fun NowPlayingScreen(
 
     var activeMode by remember { mutableStateOf(NowPlayingMode.PLAYER) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
+    var showShareSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
@@ -212,7 +216,8 @@ fun NowPlayingScreen(
                                 viewModel.startInstantMix()
                                 showFeedback("Estação criada com base em \"${song.title}\"")
                             },
-                            onOpenSleepTimer = { showSleepTimerSheet = true }
+                            onOpenSleepTimer = { showSleepTimerSheet = true },
+                            onOpenShare = { showShareSheet = true }
                         )
 
                         NowPlayingMode.LYRICS -> LyricsModeContent(
@@ -278,6 +283,21 @@ fun NowPlayingScreen(
                 showSleepTimerSheet = false
                 showFeedback("Temporizador desativado")
             }
+        )
+    }
+
+    if (showShareSheet) {
+        ShareCardBottomSheet(
+            data = ShareCardData(
+                songId = song.id,
+                title = song.title,
+                artist = song.artist,
+                album = song.album,
+                qualityBadge = playbackState.activeQualityLabel ?: song.quality.badgeLabel,
+                coverArtId = song.coverArtId,
+                coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 800)
+            ),
+            onDismiss = { showShareSheet = false }
         )
     }
 }
@@ -379,7 +399,8 @@ private fun PlayerModeContent(
     onCycleRepeat: () -> Unit,
     onToggleStar: () -> Unit,
     onStartInstantMix: () -> Unit,
-    onOpenSleepTimer: () -> Unit
+    onOpenSleepTimer: () -> Unit,
+    onOpenShare: () -> Unit
 ) {
     val dynamicColors = LocalDynamicAlbumColors.current
     val reducedMotion = LocalReducedMotion.current
@@ -740,6 +761,32 @@ private fun PlayerModeContent(
                         color = dynamicColors.accent
                     )
                 }
+            }
+
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(
+                        minWidth = AmpSpacing.TouchTargetMin,
+                        minHeight = AmpSpacing.TouchTargetMin
+                    )
+                    .clip(AmpRadii.PillShape)
+                    .background(AmpColors.Surface2.copy(alpha = 0.7f))
+                    .border(1.dp, AmpColors.Hairline, AmpRadii.PillShape)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Compartilhar música",
+                        onClick = onOpenShare
+                    )
+                    .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Xs)
+                    .testTag("now_playing_share"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = "Compartilhar música",
+                    tint = AmpColors.TextPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
