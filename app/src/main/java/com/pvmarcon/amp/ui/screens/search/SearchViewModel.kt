@@ -2,6 +2,8 @@ package com.pvmarcon.amp.ui.screens.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.data.local.prefs.SearchHistoryStore
+import com.pvmarcon.amp.domain.model.Genre
 import com.pvmarcon.amp.domain.model.SearchResults
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.repository.LibraryRepository
@@ -14,7 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -25,6 +27,8 @@ data class SearchUiState(
     val isSearching: Boolean = false,
     val hasSearched: Boolean = false,
     val results: SearchResults = SearchResults(),
+    val recentSearches: List<String> = emptyList(),
+    val genres: List<Genre> = emptyList(),
     val errorMessage: String? = null,
     val currentSongId: String? = null,
     val isPlaying: Boolean = false
@@ -38,15 +42,23 @@ data class SearchUiState(
 class SearchViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository,
-    private val playerController: AmpPlayerController
+    private val playerController: AmpPlayerController,
+    private val searchHistoryStore: SearchHistoryStore
 ) : ViewModel() {
 
-    private val queryFlow = MutableStateFlow("")
+    private data class QueryRequest(
+        val text: String,
+        val immediate: Boolean = false
+    )
+
+    private val queryFlow = MutableStateFlow(QueryRequest(""))
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
     init {
         observePlaybackState()
+        observeRecentSearches()
+        observeGenres()
         observeDebouncedQueries()
     }
 
@@ -63,14 +75,35 @@ class SearchViewModel @Inject constructor(
         }
     }
 
+    private fun observeRecentSearches() {
+        viewModelScope.launch {
+            searchHistoryStore.recentSearches.collect { recent ->
+                _uiState.update { it.copy(recentSearches = recent) }
+            }
+        }
+    }
+
+    private fun observeGenres() {
+        viewModelScope.launch {
+            libraryRepository.observeGenres().collect { genres ->
+                val sorted = genres.sortedWith(
+                    compareByDescending<Genre> { it.songCount }.thenBy { it.name.lowercase() }
+                )
+                _uiState.update { it.copy(genres = sorted) }
+            }
+        }
+    }
+
     private fun observeDebouncedQueries() {
         viewModelScope.launch {
             queryFlow
-                .map { it.trim() }
-                .debounce(SEARCH_DEBOUNCE_MS)
-                .distinctUntilChanged()
-                .collectLatest { trimmed ->
-                    if (trimmed.isBlank()) {
+                .map { it.copy(text = it.text.trim()) }
+                .debounce { request ->
+                    if (request.immediate || request.text.isBlank()) 0L else SEARCH_DEBOUNCE_MS
+                }
+                .distinctUntilChangedBy { it.text }
+                .collectLatest { request ->
+                    if (request.text.isBlank()) {
                         _uiState.update {
                             it.copy(
                                 isSearching = false,
@@ -80,7 +113,7 @@ class SearchViewModel @Inject constructor(
                             )
                         }
                     } else {
-                        executeSearch(trimmed)
+                        executeSearch(request.text)
                     }
                 }
         }
@@ -100,7 +133,37 @@ class SearchViewModel @Inject constructor(
                 it.copy(query = newQuery, errorMessage = null)
             }
         }
-        queryFlow.value = newQuery
+        queryFlow.value = QueryRequest(newQuery, immediate = false)
+    }
+
+    fun submitSearch() {
+        val trimmed = _uiState.value.query.trim()
+        if (trimmed.isBlank()) return
+        searchHistoryStore.add(trimmed)
+        queryFlow.value = QueryRequest(trimmed, immediate = true)
+    }
+
+    fun selectRecentSearch(query: String) {
+        triggerImmediateSearch(query)
+    }
+
+    fun removeRecentSearch(query: String) {
+        searchHistoryStore.remove(query)
+    }
+
+    fun clearRecentSearches() {
+        searchHistoryStore.clear()
+    }
+
+    fun selectGenre(genreName: String) {
+        triggerImmediateSearch(genreName)
+    }
+
+    fun recordCurrentQuery() {
+        val trimmed = _uiState.value.query.trim()
+        if (trimmed.isNotBlank()) {
+            searchHistoryStore.add(trimmed)
+        }
     }
 
     fun clearQuery() {
@@ -118,6 +181,7 @@ class SearchViewModel @Inject constructor(
     fun playSongAt(index: Int) {
         val songs = _uiState.value.results.songs
         if (index !in songs.indices) return
+        recordCurrentQuery()
         playerController.playSongs(songs, startIndex = index)
     }
 
@@ -138,6 +202,19 @@ class SearchViewModel @Inject constructor(
 
     fun coverArtUrl(coverArtId: String?): String? =
         serverRepository.buildCoverArtUrl(coverArtId)
+
+    private fun triggerImmediateSearch(rawQuery: String) {
+        val trimmed = rawQuery.trim()
+        if (trimmed.isBlank()) return
+        searchHistoryStore.add(trimmed)
+        _uiState.update {
+            it.copy(
+                query = trimmed,
+                errorMessage = null
+            )
+        }
+        queryFlow.value = QueryRequest(trimmed, immediate = true)
+    }
 
     private suspend fun executeSearch(query: String) {
         _uiState.update { it.copy(isSearching = true, errorMessage = null) }
