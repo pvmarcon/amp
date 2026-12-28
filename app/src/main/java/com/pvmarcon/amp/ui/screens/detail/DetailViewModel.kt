@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.Artist
+import com.pvmarcon.amp.domain.model.DownloadStatus
 import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.repository.LibraryRepository
+import com.pvmarcon.amp.domain.repository.OfflineRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.player.AmpPlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,8 +23,16 @@ import javax.inject.Inject
 data class AlbumDetailUiState(
     val isLoading: Boolean = true,
     val album: Album? = null,
+    val downloadedSongIds: Set<String> = emptySet(),
+    val isDownloading: Boolean = false,
+    val availablePlaylists: List<Playlist> = emptyList(),
     val errorMessage: String? = null
-)
+) {
+    val allDownloaded: Boolean
+        get() = album != null &&
+            album.songs.isNotEmpty() &&
+            album.songs.all { it.id in downloadedSongIds || it.downloadStatus == DownloadStatus.DOWNLOADED }
+}
 
 data class ArtistDetailUiState(
     val isLoading: Boolean = true,
@@ -33,13 +43,32 @@ data class ArtistDetailUiState(
 data class PlaylistDetailUiState(
     val isLoading: Boolean = true,
     val playlist: Playlist? = null,
+    val downloadedSongIds: Set<String> = emptySet(),
+    val isDownloading: Boolean = false,
+    val availablePlaylists: List<Playlist> = emptyList(),
     val errorMessage: String? = null
-)
+) {
+    val allDownloaded: Boolean
+        get() = playlist != null &&
+            playlist.songs.isNotEmpty() &&
+            playlist.songs.all { it.id in downloadedSongIds || it.downloadStatus == DownloadStatus.DOWNLOADED }
+}
+
+private fun List<Song>.withDownloadStatus(downloadedIds: Set<String>): List<Song> =
+    map { song ->
+        val status = if (song.id in downloadedIds) {
+            DownloadStatus.DOWNLOADED
+        } else {
+            DownloadStatus.NOT_DOWNLOADED
+        }
+        if (song.downloadStatus == status) song else song.copy(downloadStatus = status)
+    }
 
 @HiltViewModel
 class AlbumDetailViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository,
+    private val offlineRepository: OfflineRepository,
     private val playerController: AmpPlayerController
 ) : ViewModel() {
 
@@ -50,6 +79,30 @@ class AlbumDetailViewModel @Inject constructor(
 
     private var loadedAlbumId: String? = null
 
+    init {
+        viewModelScope.launch {
+            offlineRepository.observeDownloadedSongs().collect { downloadedSongs ->
+                val ids = downloadedSongs.map { it.id }.toSet()
+                _uiState.update { state ->
+                    val updatedAlbum = state.album?.let { album ->
+                        album.copy(songs = album.songs.withDownloadStatus(ids))
+                    }
+                    state.copy(
+                        downloadedSongIds = ids,
+                        album = updatedAlbum
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            libraryRepository.observePlaylists().collect { playlists ->
+                _uiState.update { state ->
+                    state.copy(availablePlaylists = playlists.filterNot { it.isSmart })
+                }
+            }
+        }
+    }
+
     fun load(albumId: String, forceRefresh: Boolean = false) {
         if (!forceRefresh && loadedAlbumId == albumId && _uiState.value.album != null) return
         loadedAlbumId = albumId
@@ -57,18 +110,22 @@ class AlbumDetailViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             libraryRepository.getAlbumDetail(albumId)
                 .onSuccess { album ->
-                    _uiState.value = AlbumDetailUiState(
-                        isLoading = false,
-                        album = album,
-                        errorMessage = null
-                    )
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            album = album.copy(songs = album.songs.withDownloadStatus(state.downloadedSongIds)),
+                            errorMessage = null
+                        )
+                    }
                 }
                 .onFailure {
-                    _uiState.value = AlbumDetailUiState(
-                        isLoading = false,
-                        album = null,
-                        errorMessage = "Não foi possível carregar este álbum. Verifique sua conexão e tente novamente."
-                    )
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            album = null,
+                            errorMessage = "Não foi possível carregar este álbum. Verifique sua conexão e tente novamente."
+                        )
+                    }
                 }
         }
     }
@@ -102,6 +159,10 @@ class AlbumDetailViewModel @Inject constructor(
         playerController.addToQueue(song)
     }
 
+    fun startInstantMix(song: Song) {
+        playerController.startInstantMix(song)
+    }
+
     fun toggleTrackStar(song: Song) {
         val previous = song.isStarred
         updateSongStarLocally(song.id, !previous)
@@ -110,6 +171,50 @@ class AlbumDetailViewModel @Inject constructor(
             if (result.isFailure) {
                 updateSongStarLocally(song.id, previous)
             }
+        }
+    }
+
+    fun downloadOrRemoveAlbum(onMessage: (String) -> Unit) {
+        val state = _uiState.value
+        val album = state.album ?: return
+        if (state.isDownloading || album.songs.isEmpty()) return
+
+        viewModelScope.launch {
+            if (state.allDownloaded) {
+                offlineRepository.removeDownload(album.songs.map { it.id })
+                    .onSuccess { onMessage("Download do álbum removido") }
+                    .onFailure { onMessage("Não foi possível remover o download do álbum.") }
+            } else {
+                _uiState.update { it.copy(isDownloading = true) }
+                offlineRepository.downloadAlbum(album.id)
+                    .onSuccess { onMessage("Álbum baixado para uso offline") }
+                    .onFailure { onMessage("Não foi possível baixar o álbum.") }
+                _uiState.update { it.copy(isDownloading = false) }
+            }
+        }
+    }
+
+    fun toggleSongDownload(song: Song, onMessage: (String) -> Unit) {
+        val isDownloaded = song.id in _uiState.value.downloadedSongIds ||
+            song.downloadStatus == DownloadStatus.DOWNLOADED
+        viewModelScope.launch {
+            if (isDownloaded) {
+                offlineRepository.removeDownload(listOf(song.id))
+                    .onSuccess { onMessage("Download removido") }
+                    .onFailure { onMessage("Não foi possível remover o download.") }
+            } else {
+                offlineRepository.requestDownload(listOf(song.id))
+                    .onSuccess { onMessage("Faixa baixada para uso offline") }
+                    .onFailure { onMessage("Não foi possível baixar a faixa.") }
+            }
+        }
+    }
+
+    fun addSongToPlaylist(playlist: Playlist, song: Song, onMessage: (String) -> Unit) {
+        viewModelScope.launch {
+            libraryRepository.addSongsToPlaylist(playlist.id, listOf(song.id))
+                .onSuccess { onMessage("Adicionada a \"${playlist.name}\"") }
+                .onFailure { onMessage("Não foi possível adicionar à playlist.") }
         }
     }
 
@@ -169,6 +274,7 @@ class ArtistDetailViewModel @Inject constructor(
 class PlaylistDetailViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository,
+    private val offlineRepository: OfflineRepository,
     private val playerController: AmpPlayerController
 ) : ViewModel() {
 
@@ -179,6 +285,30 @@ class PlaylistDetailViewModel @Inject constructor(
 
     private var loadedPlaylistId: String? = null
 
+    init {
+        viewModelScope.launch {
+            offlineRepository.observeDownloadedSongs().collect { downloadedSongs ->
+                val ids = downloadedSongs.map { it.id }.toSet()
+                _uiState.update { state ->
+                    val updatedPlaylist = state.playlist?.let { playlist ->
+                        playlist.copy(songs = playlist.songs.withDownloadStatus(ids))
+                    }
+                    state.copy(
+                        downloadedSongIds = ids,
+                        playlist = updatedPlaylist
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            libraryRepository.observePlaylists().collect { playlists ->
+                _uiState.update { state ->
+                    state.copy(availablePlaylists = playlists.filterNot { it.isSmart })
+                }
+            }
+        }
+    }
+
     fun load(playlistId: String, forceRefresh: Boolean = false) {
         if (!forceRefresh && loadedPlaylistId == playlistId && _uiState.value.playlist != null) return
         loadedPlaylistId = playlistId
@@ -186,18 +316,22 @@ class PlaylistDetailViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             libraryRepository.getPlaylistDetail(playlistId)
                 .onSuccess { playlist ->
-                    _uiState.value = PlaylistDetailUiState(
-                        isLoading = false,
-                        playlist = playlist,
-                        errorMessage = null
-                    )
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            playlist = playlist.copy(songs = playlist.songs.withDownloadStatus(state.downloadedSongIds)),
+                            errorMessage = null
+                        )
+                    }
                 }
                 .onFailure {
-                    _uiState.value = PlaylistDetailUiState(
-                        isLoading = false,
-                        playlist = null,
-                        errorMessage = "Não foi possível carregar esta playlist. Verifique sua conexão e tente novamente."
-                    )
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            playlist = null,
+                            errorMessage = "Não foi possível carregar esta playlist. Verifique sua conexão e tente novamente."
+                        )
+                    }
                 }
         }
     }
@@ -231,6 +365,10 @@ class PlaylistDetailViewModel @Inject constructor(
         playerController.addToQueue(song)
     }
 
+    fun startInstantMix(song: Song) {
+        playerController.startInstantMix(song)
+    }
+
     fun toggleTrackStar(song: Song) {
         val previous = song.isStarred
         updateSongStarLocally(song.id, !previous)
@@ -239,6 +377,104 @@ class PlaylistDetailViewModel @Inject constructor(
             if (result.isFailure) {
                 updateSongStarLocally(song.id, previous)
             }
+        }
+    }
+
+    fun downloadOrRemovePlaylist(onMessage: (String) -> Unit) {
+        val state = _uiState.value
+        val playlist = state.playlist ?: return
+        if (state.isDownloading || playlist.songs.isEmpty()) return
+
+        viewModelScope.launch {
+            if (state.allDownloaded) {
+                offlineRepository.removeDownload(playlist.songs.map { it.id })
+                    .onSuccess { onMessage("Download da playlist removido") }
+                    .onFailure { onMessage("Não foi possível remover o download da playlist.") }
+            } else {
+                _uiState.update { it.copy(isDownloading = true) }
+                offlineRepository.downloadPlaylist(playlist.id)
+                    .onSuccess { onMessage("Playlist baixada para uso offline") }
+                    .onFailure { onMessage("Não foi possível baixar a playlist.") }
+                _uiState.update { it.copy(isDownloading = false) }
+            }
+        }
+    }
+
+    fun toggleSongDownload(song: Song, onMessage: (String) -> Unit) {
+        val isDownloaded = song.id in _uiState.value.downloadedSongIds ||
+            song.downloadStatus == DownloadStatus.DOWNLOADED
+        viewModelScope.launch {
+            if (isDownloaded) {
+                offlineRepository.removeDownload(listOf(song.id))
+                    .onSuccess { onMessage("Download removido") }
+                    .onFailure { onMessage("Não foi possível remover o download.") }
+            } else {
+                offlineRepository.requestDownload(listOf(song.id))
+                    .onSuccess { onMessage("Faixa baixada para uso offline") }
+                    .onFailure { onMessage("Não foi possível baixar a faixa.") }
+            }
+        }
+    }
+
+    fun addSongToPlaylist(playlist: Playlist, song: Song, onMessage: (String) -> Unit) {
+        viewModelScope.launch {
+            libraryRepository.addSongsToPlaylist(playlist.id, listOf(song.id))
+                .onSuccess { onMessage("Adicionada a \"${playlist.name}\"") }
+                .onFailure { onMessage("Não foi possível adicionar à playlist.") }
+        }
+    }
+
+    fun removeSongFromPlaylist(index: Int, onMessage: (String) -> Unit) {
+        val playlist = _uiState.value.playlist ?: return
+        if (playlist.isSmart || index !in playlist.songs.indices) return
+        viewModelScope.launch {
+            libraryRepository.removeSongFromPlaylist(playlist.id, index)
+                .onSuccess {
+                    _uiState.update { state ->
+                        val current = state.playlist ?: return@update state
+                        if (index !in current.songs.indices) return@update state
+                        val updatedSongs = current.songs.toMutableList().apply { removeAt(index) }
+                        state.copy(
+                            playlist = current.copy(
+                                songs = updatedSongs,
+                                songCount = updatedSongs.size,
+                                durationSeconds = updatedSongs.sumOf { it.durationSeconds }
+                            )
+                        )
+                    }
+                    onMessage("Faixa removida da playlist")
+                }
+                .onFailure {
+                    onMessage("Não foi possível remover a faixa da playlist.")
+                }
+        }
+    }
+
+    fun renamePlaylist(newName: String, onMessage: (String) -> Unit) {
+        val playlist = _uiState.value.playlist ?: return
+        val trimmed = newName.trim()
+        if (playlist.isSmart || trimmed.isEmpty()) return
+        viewModelScope.launch {
+            libraryRepository.renamePlaylist(playlist.id, trimmed)
+                .onSuccess {
+                    _uiState.update { state ->
+                        state.copy(playlist = state.playlist?.copy(name = trimmed))
+                    }
+                    onMessage("Playlist renomeada")
+                }
+                .onFailure {
+                    onMessage("Não foi possível renomear a playlist.")
+                }
+        }
+    }
+
+    fun deletePlaylist(onDeleted: () -> Unit, onMessage: (String) -> Unit) {
+        val playlist = _uiState.value.playlist ?: return
+        if (playlist.isSmart) return
+        viewModelScope.launch {
+            libraryRepository.deletePlaylist(playlist.id)
+                .onSuccess { onDeleted() }
+                .onFailure { onMessage("Não foi possível excluir a playlist.") }
         }
     }
 

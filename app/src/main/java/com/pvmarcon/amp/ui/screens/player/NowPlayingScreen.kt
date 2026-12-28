@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,15 +33,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
@@ -50,12 +55,18 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +74,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,19 +87,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.domain.model.RepeatMode
+import com.pvmarcon.amp.domain.model.SleepTimerMode
+import com.pvmarcon.amp.domain.model.SleepTimerState
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.parser.LrcParser
 import com.pvmarcon.amp.ui.components.ArtworkImage
@@ -100,6 +120,7 @@ import com.pvmarcon.amp.ui.theme.AmpTextStyles
 import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
 import com.pvmarcon.amp.ui.theme.LocalReducedMotion
 import com.pvmarcon.amp.ui.theme.tabular
+import kotlinx.coroutines.launch
 
 enum class NowPlayingMode {
     PLAYER,
@@ -120,8 +141,18 @@ fun NowPlayingScreen(
     val song = playbackState.currentSong ?: return
 
     var activeMode by remember { mutableStateOf(NowPlayingMode.PLAYER) }
+    var showSleepTimerSheet by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
-    Column(
+    val showFeedback: (String) -> Unit = { message ->
+        coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
@@ -137,70 +168,116 @@ fun NowPlayingScreen(
             .navigationBarsPadding()
             .testTag("now_playing_screen")
     ) {
-        // Top bar with collapse chevron, album title, and audio quality badge
-        NowPlayingTopBar(
-            albumTitle = song.album,
-            song = song,
-            onCollapse = onCollapse
-        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top bar with collapse chevron, album title, and audio quality badge
+            NowPlayingTopBar(
+                albumTitle = song.album,
+                song = song,
+                activeQualityLabel = playbackState.activeQualityLabel,
+                onCollapse = onCollapse
+            )
 
-        // Main content area switching between Player, Synced Lyrics, and Queue
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            AnimatedContent(
-                targetState = activeMode,
-                transitionSpec = {
-                    val duration = if (reducedMotion) {
-                        AmpMotion.ReducedMotionDurationMs
-                    } else {
-                        AmpMotion.TransitionDurationMs
+            // Main content area switching between Player, Synced Lyrics, and Queue
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                AnimatedContent(
+                    targetState = activeMode,
+                    transitionSpec = {
+                        val duration = if (reducedMotion) {
+                            AmpMotion.ReducedMotionDurationMs
+                        } else {
+                            AmpMotion.TransitionDurationMs
+                        }
+                        fadeIn(tween(duration, easing = AmpMotion.AmpEasing)) togetherWith
+                            fadeOut(tween(duration / 2, easing = AmpMotion.AmpEasing))
+                    },
+                    label = "now_playing_mode"
+                ) { mode ->
+                    when (mode) {
+                        NowPlayingMode.PLAYER -> PlayerModeContent(
+                            song = song,
+                            playbackState = playbackState,
+                            coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 800),
+                            onPlayPause = viewModel::playPause,
+                            onSkipNext = viewModel::skipNext,
+                            onSkipPrevious = viewModel::skipPrevious,
+                            onSeekTo = viewModel::seekTo,
+                            onToggleShuffle = viewModel::toggleShuffle,
+                            onCycleRepeat = viewModel::cycleRepeatMode,
+                            onToggleStar = viewModel::toggleStar,
+                            onStartInstantMix = {
+                                viewModel.startInstantMix()
+                                showFeedback("Estação criada com base em \"${song.title}\"")
+                            },
+                            onOpenSleepTimer = { showSleepTimerSheet = true }
+                        )
+
+                        NowPlayingMode.LYRICS -> LyricsModeContent(
+                            song = song,
+                            playbackState = playbackState,
+                            lyricsState = lyricsState,
+                            coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 200),
+                            onPlayPause = viewModel::playPause,
+                            onSeekTo = viewModel::seekTo
+                        )
+
+                        NowPlayingMode.QUEUE -> QueueModeContent(
+                            playbackState = playbackState,
+                            coverArtUrlBuilder = { id -> viewModel.buildCoverArtUrl(id, sizePx = 200) },
+                            onPlayIndex = viewModel::playQueueIndex,
+                            onReorder = viewModel::reorderQueue,
+                            onRemove = viewModel::removeFromQueue
+                        )
                     }
-                    fadeIn(tween(duration, easing = AmpMotion.AmpEasing)) togetherWith
-                        fadeOut(tween(duration / 2, easing = AmpMotion.AmpEasing))
-                },
-                label = "now_playing_mode"
-            ) { mode ->
-                when (mode) {
-                    NowPlayingMode.PLAYER -> PlayerModeContent(
-                        song = song,
-                        playbackState = playbackState,
-                        coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 800),
-                        onPlayPause = viewModel::playPause,
-                        onSkipNext = viewModel::skipNext,
-                        onSkipPrevious = viewModel::skipPrevious,
-                        onSeekTo = viewModel::seekTo,
-                        onToggleShuffle = viewModel::toggleShuffle,
-                        onCycleRepeat = viewModel::cycleRepeatMode,
-                        onToggleStar = viewModel::toggleStar
-                    )
-
-                    NowPlayingMode.LYRICS -> LyricsModeContent(
-                        song = song,
-                        playbackState = playbackState,
-                        lyricsState = lyricsState,
-                        coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 200),
-                        onPlayPause = viewModel::playPause,
-                        onSeekTo = viewModel::seekTo
-                    )
-
-                    NowPlayingMode.QUEUE -> QueueModeContent(
-                        playbackState = playbackState,
-                        coverArtUrlBuilder = { id -> viewModel.buildCoverArtUrl(id, sizePx = 200) },
-                        onPlayIndex = viewModel::playQueueIndex,
-                        onReorder = viewModel::reorderQueue,
-                        onRemove = viewModel::removeFromQueue
-                    )
                 }
             }
+
+            // Bottom mode switcher bar
+            NowPlayingModeBar(
+                activeMode = activeMode,
+                onSelectMode = { activeMode = it }
+            )
         }
 
-        // Bottom mode switcher bar
-        NowPlayingModeBar(
-            activeMode = activeMode,
-            onSelectMode = { activeMode = it }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 72.dp, start = AmpSpacing.Md, end = AmpSpacing.Md)
+        ) { data ->
+            Snackbar(
+                snackbarData = data,
+                containerColor = AmpColors.Surface2,
+                contentColor = AmpColors.TextPrimary,
+                shape = AmpRadii.MediumShape
+            )
+        }
+    }
+
+    if (showSleepTimerSheet) {
+        SleepTimerSheet(
+            sleepTimer = playbackState.sleepTimer,
+            onDismiss = { showSleepTimerSheet = false },
+            onSelectMode = { mode ->
+                viewModel.setSleepTimer(mode)
+                showSleepTimerSheet = false
+                val feedback = when (mode) {
+                    SleepTimerMode.MINUTES_15 -> "Temporizador definido para 15 minutos"
+                    SleepTimerMode.MINUTES_30 -> "Temporizador definido para 30 minutos"
+                    SleepTimerMode.MINUTES_60 -> "Temporizador definido para 60 minutos"
+                    SleepTimerMode.END_OF_TRACK -> "Reprodução pausará no fim da faixa"
+                    SleepTimerMode.OFF -> "Temporizador desativado"
+                }
+                showFeedback(feedback)
+            },
+            onCancelTimer = {
+                viewModel.cancelSleepTimer()
+                showSleepTimerSheet = false
+                showFeedback("Temporizador desativado")
+            }
         )
     }
 }
@@ -209,6 +286,7 @@ fun NowPlayingScreen(
 private fun NowPlayingTopBar(
     albumTitle: String,
     song: Song,
+    activeQualityLabel: String?,
     onCollapse: () -> Unit
 ) {
     Row(
@@ -256,8 +334,35 @@ private fun NowPlayingTopBar(
             modifier = Modifier.defaultMinSize(minWidth = AmpSpacing.TouchTargetMin),
             contentAlignment = Alignment.CenterEnd
         ) {
-            AudioQualityBadge(quality = song.quality, compact = true)
+            if (activeQualityLabel?.startsWith("Offline", ignoreCase = true) == true) {
+                ActiveQualityBadge(label = "OFFLINE")
+            } else {
+                AudioQualityBadge(quality = song.quality, compact = true)
+            }
         }
+    }
+}
+
+@Composable
+private fun ActiveQualityBadge(
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(AmpRadii.PillShape)
+            .background(AmpColors.Surface2)
+            .border(width = 1.dp, color = AmpColors.Hairline, shape = AmpRadii.PillShape)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = AmpTextStyles.Caption2.tabular(),
+            color = AmpColors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -272,7 +377,9 @@ private fun PlayerModeContent(
     onSeekTo: (Long) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
-    onToggleStar: () -> Unit
+    onToggleStar: () -> Unit,
+    onStartInstantMix: () -> Unit,
+    onOpenSleepTimer: () -> Unit
 ) {
     val dynamicColors = LocalDynamicAlbumColors.current
     val reducedMotion = LocalReducedMotion.current
@@ -292,6 +399,7 @@ private fun PlayerModeContent(
     val sliderValue = if (isDragging) dragFraction else liveFraction
     val displayPosMs = if (isDragging) (dragFraction * durationMs).toLong() else playbackState.positionMs
     val remainingMs = (durationMs - displayPosMs).coerceAtLeast(0L)
+    val qualityLabel = playbackState.activeQualityLabel ?: song.quality.badgeLabel
 
     Column(
         modifier = Modifier
@@ -324,7 +432,7 @@ private fun PlayerModeContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(AmpSpacing.Lg))
+        Spacer(modifier = Modifier.height(AmpSpacing.Md))
 
         // Track title, artist, and favorite button
         Row(
@@ -375,9 +483,9 @@ private fun PlayerModeContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(AmpSpacing.Sm))
+        Spacer(modifier = Modifier.height(AmpSpacing.Xs))
 
-        // Scrubber and tabular timestamps
+        // Scrubber and tabular timestamps with active quality badge
         Column(modifier = Modifier.fillMaxWidth()) {
             Slider(
                 value = sliderValue,
@@ -403,7 +511,7 @@ private fun PlayerModeContent(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -411,10 +519,15 @@ private fun PlayerModeContent(
                     style = AmpTextStyles.Caption1.tabular(),
                     color = AmpColors.TextSecondary
                 )
-                AudioQualityBadge(
-                    quality = song.quality,
-                    compact = false
-                )
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ActiveQualityBadge(
+                        label = qualityLabel,
+                        modifier = Modifier.testTag("now_playing_quality_badge")
+                    )
+                }
                 Text(
                     text = "-${formatDurationMs(remainingMs)}",
                     style = AmpTextStyles.Caption1.tabular(),
@@ -423,7 +536,7 @@ private fun PlayerModeContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(AmpSpacing.Md))
+        Spacer(modifier = Modifier.height(AmpSpacing.Sm))
 
         // Transport controls (Shuffle, Previous, Play/Pause, Next, Repeat)
         Row(
@@ -527,7 +640,108 @@ private fun PlayerModeContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(AmpSpacing.Sm))
+        // Secondary action bar: Instant Mix & Sleep Timer (>= 48dp targets)
+        val sleepTimer = playbackState.sleepTimer
+        val sleepTimerLabel = when {
+            !sleepTimer.isActive -> null
+            sleepTimer.mode == SleepTimerMode.END_OF_TRACK -> "Fim"
+            sleepTimer.remainingMs != null -> formatDurationMs(sleepTimer.remainingMs)
+            else -> null
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = AmpSpacing.Xs),
+            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Md, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .defaultMinSize(
+                        minWidth = AmpSpacing.TouchTargetMin,
+                        minHeight = AmpSpacing.TouchTargetMin
+                    )
+                    .clip(AmpRadii.PillShape)
+                    .background(AmpColors.Surface2.copy(alpha = 0.7f))
+                    .border(1.dp, AmpColors.Hairline, AmpRadii.PillShape)
+                    .semantics(mergeDescendants = true) {}
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Criar estação",
+                        onClick = onStartInstantMix
+                    )
+                    .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Xs)
+                    .testTag("now_playing_instant_mix"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = "Criar estação",
+                    tint = AmpColors.TextPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Criar estação",
+                    style = AmpTextStyles.Footnote.copy(fontWeight = FontWeight.Medium),
+                    color = AmpColors.TextPrimary
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .defaultMinSize(
+                        minWidth = AmpSpacing.TouchTargetMin,
+                        minHeight = AmpSpacing.TouchTargetMin
+                    )
+                    .clip(AmpRadii.PillShape)
+                    .background(
+                        if (sleepTimer.isActive) {
+                            dynamicColors.accent.copy(alpha = 0.16f)
+                        } else {
+                            AmpColors.Surface2.copy(alpha = 0.7f)
+                        }
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (sleepTimer.isActive) {
+                            dynamicColors.accent.copy(alpha = 0.4f)
+                        } else {
+                            AmpColors.Hairline
+                        },
+                        shape = AmpRadii.PillShape
+                    )
+                    .semantics(mergeDescendants = true) {}
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Temporizador de sono",
+                        onClick = onOpenSleepTimer
+                    )
+                    .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Xs)
+                    .testTag("now_playing_sleep_timer"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Bedtime,
+                    contentDescription = if (sleepTimerLabel != null) {
+                        "Temporizador de sono ativo: $sleepTimerLabel"
+                    } else {
+                        "Temporizador de sono"
+                    },
+                    tint = if (sleepTimer.isActive) dynamicColors.accent else AmpColors.TextPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+                if (sleepTimerLabel != null) {
+                    Text(
+                        text = sleepTimerLabel,
+                        style = AmpTextStyles.Footnote.copy(fontWeight = FontWeight.SemiBold).tabular(),
+                        color = dynamicColors.accent
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -786,6 +1000,24 @@ private fun QueueModeContent(
         }
     }
 
+    val upcomingKeyed = remember(upcomingSongs) {
+        val seen = mutableMapOf<String, Int>()
+        upcomingSongs.map { song ->
+            val occurrence = seen.getOrDefault(song.id, 0)
+            seen[song.id] = occurrence + 1
+            "${song.id}#$occurrence" to song
+        }
+    }
+
+    var draggedItemKey by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val latestUpcomingKeyed by rememberUpdatedState(upcomingKeyed)
+    val latestCurrentIndex by rememberUpdatedState(currentIndex)
+    val latestOnReorder by rememberUpdatedState(onReorder)
+    val rowStepPx = with(LocalDensity.current) {
+        (AmpSpacing.TrackRowMinHeight + AmpSpacing.Xs).toPx()
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -862,7 +1094,7 @@ private fun QueueModeContent(
             )
         }
 
-        if (upcomingSongs.isEmpty()) {
+        if (upcomingKeyed.isEmpty()) {
             item(key = "queue_empty", contentType = "empty_state") {
                 Text(
                     text = "Nenhuma faixa na fila a seguir",
@@ -873,29 +1105,109 @@ private fun QueueModeContent(
             }
         } else {
             itemsIndexed(
-                items = upcomingSongs,
-                key = { offset, song -> "${song.id}_${currentIndex + 1 + offset}" },
+                items = upcomingKeyed,
+                key = { _, (itemKey, _) -> itemKey },
                 contentType = { _, _ -> "queue_item" }
-            ) { offset, song ->
+            ) { offset, (itemKey, song) ->
                 val actualIndex = currentIndex + 1 + offset
                 val canMoveUp = actualIndex > currentIndex + 1
                 val canMoveDown = actualIndex < queue.lastIndex
+                val isBeingDragged = draggedItemKey == itemKey
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = AmpSpacing.TrackRowMinHeight)
+                        .zIndex(if (isBeingDragged) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = if (isBeingDragged) dragOffsetY else 0f
+                            scaleX = if (isBeingDragged) 1.02f else 1f
+                            scaleY = if (isBeingDragged) 1.02f else 1f
+                            shadowElevation = if (isBeingDragged) 12f else 0f
+                        }
                         .clip(AmpRadii.MediumShape)
+                        .background(if (isBeingDragged) AmpColors.Surface2 else Color.Transparent)
+                        .semantics {
+                            val actions = mutableListOf<CustomAccessibilityAction>()
+                            if (canMoveUp) {
+                                actions += CustomAccessibilityAction("Mover ${song.title} para cima") {
+                                    onReorder(actualIndex, actualIndex - 1)
+                                    true
+                                }
+                            }
+                            if (canMoveDown) {
+                                actions += CustomAccessibilityAction("Mover ${song.title} para baixo") {
+                                    onReorder(actualIndex, actualIndex + 1)
+                                    true
+                                }
+                            }
+                            actions += CustomAccessibilityAction("Remover ${song.title} da fila") {
+                                onRemove(actualIndex)
+                                true
+                            }
+                            customActions = actions
+                        }
                         .clickable(
                             role = Role.Button,
                             onClickLabel = "Tocar ${song.title}",
                             onClick = { onPlayIndex(actualIndex) }
                         )
-                        .padding(start = AmpSpacing.Xs, top = AmpSpacing.Xxs, bottom = AmpSpacing.Xxs)
+                        .padding(vertical = AmpSpacing.Xxs)
                         .testTag("queue_item_$actualIndex"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(AmpSpacing.TouchTargetMin)
+                            .pointerInput(itemKey) {
+                                detectDragGestures(
+                                    onDragStart = {
+                                        draggedItemKey = itemKey
+                                        dragOffsetY = 0f
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDragEnd = {
+                                        draggedItemKey = null
+                                        dragOffsetY = 0f
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    onDragCancel = {
+                                        draggedItemKey = null
+                                        dragOffsetY = 0f
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragOffsetY += dragAmount.y
+                                        val items = latestUpcomingKeyed
+                                        val fromOffset = items.indexOfFirst { it.first == itemKey }
+                                        if (fromOffset < 0) return@detectDragGestures
+                                        val threshold = rowStepPx * 0.55f
+                                        if (dragOffsetY > threshold && fromOffset < items.lastIndex) {
+                                            val fromActual = latestCurrentIndex + 1 + fromOffset
+                                            latestOnReorder(fromActual, fromActual + 1)
+                                            dragOffsetY -= rowStepPx
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        } else if (dragOffsetY < -threshold && fromOffset > 0) {
+                                            val fromActual = latestCurrentIndex + 1 + fromOffset
+                                            latestOnReorder(fromActual, fromActual - 1)
+                                            dragOffsetY += rowStepPx
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                    }
+                                )
+                            }
+                            .testTag("queue_item_${actualIndex}_drag"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DragHandle,
+                            contentDescription = "Arrastar ${song.title} para reordenar",
+                            tint = if (isBeingDragged) dynamicColors.accent else AmpColors.TextTertiary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
                     ArtworkImage(
                         coverArtId = song.coverArtId,
                         coverArtUrl = coverArtUrlBuilder(song.coverArtId),
@@ -926,42 +1238,6 @@ private fun QueueModeContent(
                     }
 
                     IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onReorder(actualIndex, actualIndex - 1)
-                        },
-                        enabled = canMoveUp,
-                        modifier = Modifier
-                            .size(AmpSpacing.TouchTargetMin)
-                            .testTag("queue_item_${actualIndex}_up")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowUp,
-                            contentDescription = "Mover ${song.title} para cima",
-                            tint = if (canMoveUp) AmpColors.TextPrimary else AmpColors.TextTertiary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onReorder(actualIndex, actualIndex + 1)
-                        },
-                        enabled = canMoveDown,
-                        modifier = Modifier
-                            .size(AmpSpacing.TouchTargetMin)
-                            .testTag("queue_item_${actualIndex}_down")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Mover ${song.title} para baixo",
-                            tint = if (canMoveDown) AmpColors.TextPrimary else AmpColors.TextTertiary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    IconButton(
                         onClick = { onRemove(actualIndex) },
                         modifier = Modifier
                             .size(AmpSpacing.TouchTargetMin)
@@ -974,6 +1250,113 @@ private fun QueueModeContent(
                             modifier = Modifier.size(20.dp)
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SleepTimerSheet(
+    sleepTimer: SleepTimerState,
+    onDismiss: () -> Unit,
+    onSelectMode: (SleepTimerMode) -> Unit,
+    onCancelTimer: () -> Unit
+) {
+    val dynamicColors = LocalDynamicAlbumColors.current
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = AmpRadii.Large, topEnd = AmpRadii.Large),
+        containerColor = AmpColors.Surface1,
+        contentColor = AmpColors.TextPrimary,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(color = AmpColors.TextTertiary)
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = AmpSpacing.Lg)
+                .testTag("now_playing_sleep_timer_sheet")
+        ) {
+            Text(
+                text = "Temporizador de sono",
+                style = AmpTextStyles.Headline,
+                color = AmpColors.TextPrimary,
+                modifier = Modifier.padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Xs)
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = AmpSpacing.Xs),
+                thickness = 0.5.dp,
+                color = AmpColors.Hairline
+            )
+
+            val options = listOf(
+                SleepTimerMode.MINUTES_15 to ("15 minutos" to "sleep_timer_15m"),
+                SleepTimerMode.MINUTES_30 to ("30 minutos" to "sleep_timer_30m"),
+                SleepTimerMode.MINUTES_60 to ("60 minutos" to "sleep_timer_60m"),
+                SleepTimerMode.END_OF_TRACK to ("No fim da faixa" to "sleep_timer_end_of_track")
+            )
+
+            options.forEach { (mode, labelAndTag) ->
+                val (label, tag) = labelAndTag
+                val isSelected = sleepTimer.mode == mode
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                        .semantics(mergeDescendants = true) {
+                            selected = isSelected
+                        }
+                        .clickable(role = Role.Button) { onSelectMode(mode) }
+                        .padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Sm)
+                        .testTag(tag),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = label,
+                        style = AmpTextStyles.Body.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                        ),
+                        color = if (isSelected) dynamicColors.accent else AmpColors.TextPrimary
+                    )
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Selecionado",
+                            tint = dynamicColors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            if (sleepTimer.isActive) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = AmpSpacing.Xs),
+                    thickness = 0.5.dp,
+                    color = AmpColors.Hairline
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                        .semantics(mergeDescendants = true) {}
+                        .clickable(role = Role.Button, onClick = onCancelTimer)
+                        .padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Sm)
+                        .testTag("sleep_timer_cancel"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Desativar temporizador",
+                        style = AmpTextStyles.Body,
+                        color = AmpColors.Error
+                    )
                 }
             }
         }

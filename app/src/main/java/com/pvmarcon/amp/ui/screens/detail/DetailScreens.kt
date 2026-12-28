@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,23 +31,33 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,6 +82,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pvmarcon.amp.domain.model.DownloadStatus
+import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.ui.components.AlbumCard
 import com.pvmarcon.amp.ui.components.ArtworkImage
@@ -84,9 +97,6 @@ import com.pvmarcon.amp.ui.theme.DynamicAlbumThemeExtractor
 import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
 import com.pvmarcon.amp.ui.theme.tabular
 import kotlinx.coroutines.launch
-
-private const val OFFLINE_PHASE3_MESSAGE =
-    "Downloads offline serão disponibilizados na próxima fase"
 
 @Composable
 fun AlbumDetailScreen(
@@ -106,11 +116,12 @@ fun AlbumDetailScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var selectedSongForMenu by remember { mutableStateOf<Song?>(null) }
+    var songForPlaylistPicker by remember { mutableStateOf<Song?>(null) }
 
-    val showOfflineNotice: () -> Unit = {
+    val showMessage: (String) -> Unit = { message ->
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(OFFLINE_PHASE3_MESSAGE)
+            snackbarHostState.showSnackbar(message)
         }
     }
 
@@ -271,9 +282,15 @@ fun AlbumDetailScreen(
                             DetailActionBar(
                                 onPlay = viewModel::playAll,
                                 onShuffle = viewModel::shufflePlay,
-                                onDownloadClick = showOfflineNotice,
+                                onDownloadClick = { viewModel.downloadOrRemoveAlbum(showMessage) },
                                 playEnabled = album.songs.isNotEmpty(),
-                                downloadDescription = "Baixar álbum",
+                                isDownloaded = uiState.allDownloaded,
+                                isDownloading = uiState.isDownloading,
+                                downloadDescription = if (uiState.allDownloaded) {
+                                    "Remover download do álbum"
+                                } else {
+                                    "Baixar álbum"
+                                },
                                 testTagPrefix = "album_detail"
                             )
 
@@ -316,8 +333,11 @@ fun AlbumDetailScreen(
     }
 
     selectedSongForMenu?.let { song ->
+        val isDownloaded = song.id in uiState.downloadedSongIds ||
+            song.downloadStatus == DownloadStatus.DOWNLOADED
         TrackActionSheet(
             song = song,
+            isDownloaded = isDownloaded,
             onDismiss = { selectedSongForMenu = null },
             onPlayNext = {
                 viewModel.playNext(song)
@@ -327,9 +347,30 @@ fun AlbumDetailScreen(
                 viewModel.addToQueue(song)
                 selectedSongForMenu = null
             },
-            onDownload = {
+            onStartInstantMix = {
+                viewModel.startInstantMix(song)
                 selectedSongForMenu = null
-                showOfflineNotice()
+                showMessage("Estação criada com base em \"${song.title}\"")
+            },
+            onAddToPlaylist = {
+                selectedSongForMenu = null
+                songForPlaylistPicker = song
+            },
+            onToggleDownload = {
+                selectedSongForMenu = null
+                viewModel.toggleSongDownload(song, showMessage)
+            }
+        )
+    }
+
+    songForPlaylistPicker?.let { song ->
+        PlaylistPickerSheet(
+            song = song,
+            playlists = uiState.availablePlaylists,
+            onDismiss = { songForPlaylistPicker = null },
+            onSelectPlaylist = { playlist ->
+                songForPlaylistPicker = null
+                viewModel.addSongToPlaylist(playlist, song, showMessage)
             }
         )
     }
@@ -514,12 +555,16 @@ fun PlaylistDetailScreen(
     val dynamicColors = LocalDynamicAlbumColors.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-    var selectedSongForMenu by remember { mutableStateOf<Song?>(null) }
+    var selectedSongForMenu by remember { mutableStateOf<Pair<Int, Song>?>(null) }
+    var songForPlaylistPicker by remember { mutableStateOf<Song?>(null) }
+    var showPlaylistMenu by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
-    val showOfflineNotice: () -> Unit = {
+    val showMessage: (String) -> Unit = { message ->
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(OFFLINE_PHASE3_MESSAGE)
+            snackbarHostState.showSnackbar(message)
         }
     }
 
@@ -597,7 +642,75 @@ fun PlaylistDetailScreen(
                         ) {
                             DetailTopBar(
                                 onBack = onBack,
-                                backTestTag = "playlist_detail_back"
+                                backTestTag = "playlist_detail_back",
+                                trailingContent = if (!playlist.isSmart) {
+                                    {
+                                        Box {
+                                            IconButton(
+                                                onClick = { showPlaylistMenu = true },
+                                                modifier = Modifier
+                                                    .size(AmpSpacing.TouchTargetMin)
+                                                    .testTag("playlist_detail_more")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.MoreVert,
+                                                    contentDescription = "Mais ações da playlist",
+                                                    tint = AmpColors.TextPrimary
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = showPlaylistMenu,
+                                                onDismissRequest = { showPlaylistMenu = false },
+                                                containerColor = AmpColors.Surface2
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = "Renomear playlist",
+                                                            style = AmpTextStyles.Body,
+                                                            color = AmpColors.TextPrimary
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Edit,
+                                                            contentDescription = null,
+                                                            tint = AmpColors.TextPrimary
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        showPlaylistMenu = false
+                                                        showRenameDialog = true
+                                                    },
+                                                    modifier = Modifier.testTag("playlist_detail_rename_action")
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = "Excluir playlist",
+                                                            style = AmpTextStyles.Body,
+                                                            color = AmpColors.Error
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.DeleteOutline,
+                                                            contentDescription = null,
+                                                            tint = AmpColors.Error
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        showPlaylistMenu = false
+                                                        showDeleteDialog = true
+                                                    },
+                                                    modifier = Modifier.testTag("playlist_detail_delete_action")
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    null
+                                }
                             )
 
                             Spacer(modifier = Modifier.height(AmpSpacing.Xs))
@@ -678,9 +791,15 @@ fun PlaylistDetailScreen(
                             DetailActionBar(
                                 onPlay = viewModel::playAll,
                                 onShuffle = viewModel::shufflePlay,
-                                onDownloadClick = showOfflineNotice,
+                                onDownloadClick = { viewModel.downloadOrRemovePlaylist(showMessage) },
                                 playEnabled = playlist.songs.isNotEmpty(),
-                                downloadDescription = "Baixar playlist",
+                                isDownloaded = uiState.allDownloaded,
+                                isDownloading = uiState.isDownloading,
+                                downloadDescription = if (uiState.allDownloaded) {
+                                    "Remover download da playlist"
+                                } else {
+                                    "Baixar playlist"
+                                },
                                 testTagPrefix = "playlist_detail"
                             )
 
@@ -718,7 +837,7 @@ fun PlaylistDetailScreen(
                                 coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 200),
                                 accentColor = dynamicColors.accent,
                                 onToggleStar = { viewModel.toggleTrackStar(song) },
-                                onMoreClick = { selectedSongForMenu = song },
+                                onMoreClick = { selectedSongForMenu = index to song },
                                 testTagPrefix = "playlist_track"
                             )
                             if (index < playlist.songs.lastIndex) {
@@ -735,9 +854,14 @@ fun PlaylistDetailScreen(
         }
     }
 
-    selectedSongForMenu?.let { song ->
+    val currentPlaylist = uiState.playlist
+    selectedSongForMenu?.let { (index, song) ->
+        val isDownloaded = song.id in uiState.downloadedSongIds ||
+            song.downloadStatus == DownloadStatus.DOWNLOADED
+        val canRemoveFromPlaylist = currentPlaylist != null && !currentPlaylist.isSmart
         TrackActionSheet(
             song = song,
+            isDownloaded = isDownloaded,
             onDismiss = { selectedSongForMenu = null },
             onPlayNext = {
                 viewModel.playNext(song)
@@ -747,9 +871,60 @@ fun PlaylistDetailScreen(
                 viewModel.addToQueue(song)
                 selectedSongForMenu = null
             },
-            onDownload = {
+            onStartInstantMix = {
+                viewModel.startInstantMix(song)
                 selectedSongForMenu = null
-                showOfflineNotice()
+                showMessage("Estação criada com base em \"${song.title}\"")
+            },
+            onAddToPlaylist = {
+                selectedSongForMenu = null
+                songForPlaylistPicker = song
+            },
+            onToggleDownload = {
+                selectedSongForMenu = null
+                viewModel.toggleSongDownload(song, showMessage)
+            },
+            onRemoveFromPlaylist = if (canRemoveFromPlaylist) {
+                {
+                    selectedSongForMenu = null
+                    viewModel.removeSongFromPlaylist(index, showMessage)
+                }
+            } else {
+                null
+            }
+        )
+    }
+
+    songForPlaylistPicker?.let { song ->
+        PlaylistPickerSheet(
+            song = song,
+            playlists = uiState.availablePlaylists.filter { it.id != playlistId },
+            onDismiss = { songForPlaylistPicker = null },
+            onSelectPlaylist = { targetPlaylist ->
+                songForPlaylistPicker = null
+                viewModel.addSongToPlaylist(targetPlaylist, song, showMessage)
+            }
+        )
+    }
+
+    if (showRenameDialog && currentPlaylist != null) {
+        RenamePlaylistDialog(
+            currentName = currentPlaylist.name,
+            onDismiss = { showRenameDialog = false },
+            onConfirm = { newName ->
+                showRenameDialog = false
+                viewModel.renamePlaylist(newName, showMessage)
+            }
+        )
+    }
+
+    if (showDeleteDialog && currentPlaylist != null) {
+        DeletePlaylistDialog(
+            playlistName = currentPlaylist.name,
+            onDismiss = { showDeleteDialog = false },
+            onConfirm = {
+                showDeleteDialog = false
+                viewModel.deletePlaylist(onDeleted = onBack, onMessage = showMessage)
             }
         )
     }
@@ -758,12 +933,14 @@ fun PlaylistDetailScreen(
 @Composable
 private fun DetailTopBar(
     onBack: () -> Unit,
-    backTestTag: String
+    backTestTag: String,
+    trailingContent: (@Composable () -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = AmpSpacing.Xxs),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(
@@ -778,6 +955,10 @@ private fun DetailTopBar(
                 tint = AmpColors.TextPrimary
             )
         }
+
+        if (trailingContent != null) {
+            trailingContent()
+        }
     }
 }
 
@@ -787,6 +968,8 @@ private fun DetailActionBar(
     onShuffle: () -> Unit,
     onDownloadClick: () -> Unit,
     playEnabled: Boolean,
+    isDownloaded: Boolean,
+    isDownloading: Boolean,
     downloadDescription: String,
     testTagPrefix: String
 ) {
@@ -845,21 +1028,42 @@ private fun DetailActionBar(
             Text(text = "Aleatório", style = AmpTextStyles.Headline)
         }
 
-        // Phase 3 extensibility slot: offline download action
         IconButton(
             onClick = onDownloadClick,
+            enabled = playEnabled && !isDownloading,
             modifier = Modifier
                 .size(AmpSpacing.TouchTargetMin)
                 .clip(AmpRadii.MediumShape)
-                .background(AmpColors.Surface2)
-                .testTag("${testTagPrefix}_download")
+                .background(if (isDownloaded) dynamicColors.accent.copy(alpha = 0.16f) else AmpColors.Surface2)
+                .testTag("${testTagPrefix}_download_button")
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Download,
-                contentDescription = downloadDescription,
-                tint = AmpColors.TextPrimary,
-                modifier = Modifier.size(22.dp)
-            )
+            when {
+                isDownloading -> {
+                    CircularProgressIndicator(
+                        color = dynamicColors.accent,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                isDownloaded -> {
+                    Icon(
+                        imageVector = Icons.Rounded.DownloadDone,
+                        contentDescription = downloadDescription,
+                        tint = dynamicColors.accent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                else -> {
+                    Icon(
+                        imageVector = Icons.Rounded.Download,
+                        contentDescription = downloadDescription,
+                        tint = if (playEnabled) AmpColors.TextPrimary else AmpColors.TextTertiary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -944,10 +1148,14 @@ private fun DetailErrorState(
 @Composable
 private fun TrackActionSheet(
     song: Song,
+    isDownloaded: Boolean,
     onDismiss: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onDownload: () -> Unit
+    onStartInstantMix: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onToggleDownload: () -> Unit,
+    onRemoveFromPlaylist: (() -> Unit)? = null
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1004,13 +1212,246 @@ private fun TrackActionSheet(
                 testTag = "track_sheet_add_queue"
             )
             TrackSheetActionRow(
-                icon = Icons.Rounded.Download,
-                label = "Baixar faixa",
-                onClick = onDownload,
+                icon = Icons.Rounded.AutoAwesome,
+                label = "Criar estação",
+                onClick = onStartInstantMix,
+                testTag = "track_sheet_instant_mix"
+            )
+            TrackSheetActionRow(
+                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                label = "Adicionar à playlist",
+                onClick = onAddToPlaylist,
+                testTag = "track_sheet_add_playlist"
+            )
+            TrackSheetActionRow(
+                icon = if (isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                label = if (isDownloaded) "Remover download" else "Baixar faixa",
+                onClick = onToggleDownload,
                 testTag = "track_sheet_download"
             )
+            if (onRemoveFromPlaylist != null) {
+                TrackSheetActionRow(
+                    icon = Icons.Rounded.DeleteOutline,
+                    label = "Remover da playlist",
+                    onClick = onRemoveFromPlaylist,
+                    tint = AmpColors.Error,
+                    testTag = "track_sheet_remove_from_playlist"
+                )
+            }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlaylistPickerSheet(
+    song: Song,
+    playlists: List<Playlist>,
+    onDismiss: () -> Unit,
+    onSelectPlaylist: (Playlist) -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = AmpRadii.Large, topEnd = AmpRadii.Large),
+        containerColor = AmpColors.Surface1,
+        contentColor = AmpColors.TextPrimary,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(color = AmpColors.TextTertiary)
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = AmpSpacing.Lg)
+                .testTag("playlist_picker_sheet")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Xs)
+            ) {
+                Text(
+                    text = "Adicionar à playlist",
+                    style = AmpTextStyles.Headline,
+                    color = AmpColors.TextPrimary
+                )
+                Text(
+                    text = "${song.title} · ${song.artist}",
+                    style = AmpTextStyles.Footnote,
+                    color = AmpColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = AmpSpacing.Xs),
+                thickness = 0.5.dp,
+                color = AmpColors.Hairline
+            )
+
+            if (playlists.isEmpty()) {
+                Text(
+                    text = "Nenhuma playlist disponível. Crie uma na aba Biblioteca.",
+                    style = AmpTextStyles.Subhead,
+                    color = AmpColors.TextSecondary,
+                    modifier = Modifier.padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Md)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = AmpSpacing.Xxs)
+                ) {
+                    items(
+                        items = playlists,
+                        key = { it.id },
+                        contentType = { "playlist_picker_item" }
+                    ) { playlist ->
+                        val trackCountLabel = if (playlist.songCount == 1) {
+                            "1 faixa"
+                        } else {
+                            "${playlist.songCount} faixas"
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                                .semantics(mergeDescendants = true) {}
+                                .clickable(role = Role.Button) { onSelectPlaylist(playlist) }
+                                .padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Sm)
+                                .testTag("playlist_picker_item_${playlist.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Md)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                contentDescription = null,
+                                tint = AmpColors.TextPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = playlist.name,
+                                    style = AmpTextStyles.Body,
+                                    color = AmpColors.TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = trackCountLabel,
+                                    style = AmpTextStyles.Footnote.tabular(),
+                                    color = AmpColors.TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RenamePlaylistDialog(
+    currentName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var name by remember(currentName) { mutableStateOf(currentName) }
+    val dynamicColors = LocalDynamicAlbumColors.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AmpColors.Surface1,
+        titleContentColor = AmpColors.TextPrimary,
+        textContentColor = AmpColors.TextPrimary,
+        modifier = Modifier.testTag("playlist_rename_dialog"),
+        title = {
+            Text(text = "Renomear playlist", style = AmpTextStyles.Headline)
+        },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                placeholder = {
+                    Text(
+                        text = "Nome da playlist",
+                        color = AmpColors.TextSecondary
+                    )
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = AmpColors.TextPrimary,
+                    unfocusedTextColor = AmpColors.TextPrimary,
+                    focusedBorderColor = dynamicColors.accent,
+                    unfocusedBorderColor = AmpColors.Hairline,
+                    cursorColor = dynamicColors.accent
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("playlist_rename_input")
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(name) },
+                enabled = name.isNotBlank() && name.trim() != currentName,
+                modifier = Modifier.testTag("playlist_rename_confirm")
+            ) {
+                Text(
+                    text = "Salvar",
+                    color = if (name.isNotBlank() && name.trim() != currentName) {
+                        dynamicColors.accent
+                    } else {
+                        AmpColors.TextTertiary
+                    }
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Cancelar", color = AmpColors.TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun DeletePlaylistDialog(
+    playlistName: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AmpColors.Surface1,
+        titleContentColor = AmpColors.TextPrimary,
+        textContentColor = AmpColors.TextSecondary,
+        modifier = Modifier.testTag("playlist_delete_dialog"),
+        title = {
+            Text(text = "Excluir playlist", style = AmpTextStyles.Headline)
+        },
+        text = {
+            Text(
+                text = "Tem certeza de que deseja excluir \"$playlistName\"? Esta ação não pode ser desfeita.",
+                style = AmpTextStyles.Body
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                modifier = Modifier.testTag("playlist_delete_confirm")
+            ) {
+                Text(text = "Excluir", color = AmpColors.Error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Cancelar", color = AmpColors.TextSecondary)
+            }
+        }
+    )
 }
 
 @Composable
@@ -1018,7 +1459,8 @@ private fun TrackSheetActionRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    tint: Color = AmpColors.TextPrimary
 ) {
     Row(
         modifier = Modifier
@@ -1034,13 +1476,13 @@ private fun TrackSheetActionRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = AmpColors.TextPrimary,
+            tint = tint,
             modifier = Modifier.size(22.dp)
         )
         Text(
             text = label,
             style = AmpTextStyles.Body,
-            color = AmpColors.TextPrimary
+            color = tint
         )
     }
 }

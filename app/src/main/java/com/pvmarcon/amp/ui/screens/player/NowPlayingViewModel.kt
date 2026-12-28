@@ -3,6 +3,7 @@ package com.pvmarcon.amp.ui.screens.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pvmarcon.amp.domain.model.PlaybackState
+import com.pvmarcon.amp.domain.model.SleepTimerMode
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.model.SyncedLyrics
 import com.pvmarcon.amp.domain.repository.LyricsRepository
@@ -79,6 +80,14 @@ class NowPlayingViewModel @Inject constructor(
     fun reorderQueue(fromIndex: Int, toIndex: Int) = playerController.reorderQueue(fromIndex, toIndex)
 
     fun removeFromQueue(index: Int) = playerController.removeFromQueue(index)
+
+    fun setSleepTimer(mode: SleepTimerMode) = playerController.setSleepTimer(mode)
+
+    fun cancelSleepTimer() = playerController.cancelSleepTimer()
+
+    fun startInstantMix() {
+        playbackState.value.currentSong?.let { playerController.startInstantMix(it) }
+    }
 
     fun buildCoverArtUrl(coverArtId: String?, sizePx: Int = 800): String? =
         serverRepository.buildCoverArtUrl(coverArtId, sizePx)
