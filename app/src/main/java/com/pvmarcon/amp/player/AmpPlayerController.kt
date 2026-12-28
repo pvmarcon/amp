@@ -2,8 +2,6 @@ package com.pvmarcon.amp.player
 
 import android.content.ComponentName
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
@@ -14,8 +12,10 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
-import com.pvmarcon.amp.domain.model.NetworkType
+import com.pvmarcon.amp.data.network.NetworkMonitor
 import com.pvmarcon.amp.domain.model.PlaybackState
+import com.pvmarcon.amp.domain.model.ReplayGainMode
+import com.pvmarcon.amp.domain.model.SleepTimerMode
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.PlaybackSourceResolver
@@ -44,9 +44,13 @@ class AmpPlayerController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val playbackSourceResolver: PlaybackSourceResolver,
     private val libraryRepository: LibraryRepository,
-    private val serverRepository: ServerRepository
+    private val serverRepository: ServerRepository,
+    private val networkMonitor: NetworkMonitor
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val sleepTimerManager = SleepTimerManager(scope)
+    private var currentReplayGainMode: ReplayGainMode = ReplayGainMode.TRACK
 
     private var queueState = QueueState()
     private val _playbackState = MutableStateFlow(PlaybackState())
@@ -59,9 +63,24 @@ class AmpPlayerController @Inject constructor(
     private var demoTickerJob: Job? = null
     private var realProgressJob: Job? = null
     private var loadTrackJob: Job? = null
+    private var instantMixJob: Job? = null
 
     private var scrobbledSongId: String? = null
     private var hasSubmittedScrobble: Boolean = false
+
+    init {
+        scope.launch {
+            serverRepository.streamQualitySettings.collect { settings ->
+                currentReplayGainMode = settings.replayGainMode
+                applyReplayGain(queueState.currentSong)
+            }
+        }
+        scope.launch {
+            sleepTimerManager.state.collect { timerState ->
+                _playbackState.update { it.copy(sleepTimer = timerState) }
+            }
+        }
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -288,6 +307,46 @@ class AmpPlayerController @Inject constructor(
         _playbackState.update { it.copy(errorMessage = null) }
     }
 
+    fun setSleepTimer(mode: SleepTimerMode) {
+        sleepTimerManager.start(mode) {
+            pausePlayback()
+        }
+    }
+
+    fun cancelSleepTimer() {
+        sleepTimerManager.cancel()
+    }
+
+    fun startInstantMix(seedSong: Song) {
+        instantMixJob?.cancel()
+        instantMixJob = scope.launch {
+            val similarSongs = withContext(Dispatchers.IO) {
+                runCatching { libraryRepository.getSimilarSongs(seedSong.id).getOrDefault(emptyList()) }
+                    .getOrDefault(emptyList())
+            }
+            val mixSongs = (listOf(seedSong) + similarSongs).distinctBy { it.id }
+            playSongs(mixSongs, startIndex = 0)
+        }
+    }
+
+    private fun pausePlayback() {
+        demoTickerJob?.cancel()
+        realProgressJob?.cancel()
+        if (!isDemoPlayback) {
+            mediaController?.pause()
+        }
+        _playbackState.update { it.copy(isPlaying = false, isBuffering = false) }
+    }
+
+    private fun applyReplayGain(song: Song?) {
+        val controller = mediaController ?: return
+        val linearVolume = ReplayGainCalculator.computeLinearVolume(
+            info = song?.replayGain,
+            mode = currentReplayGainMode
+        )
+        controller.volume = linearVolume
+    }
+
     private fun playCurrentTrack() {
         val song = queueState.currentSong ?: return
 
@@ -307,6 +366,7 @@ class AmpPlayerController @Inject constructor(
                 isBuffering = true,
                 positionMs = 0L,
                 durationMs = fallbackDurationMs,
+                activeQualityLabel = song.quality.badgeLabel,
                 errorMessage = null
             )
         }
@@ -317,17 +377,19 @@ class AmpPlayerController @Inject constructor(
         }
 
         loadTrackJob = scope.launch {
-            val networkType = detectNetworkType()
-            val resolvedUri = withContext(Dispatchers.IO) {
-                runCatching { playbackSourceResolver.resolveMediaUri(song, networkType) }.getOrNull()
+            val networkType = networkMonitor.networkType.value
+            val resolvedSource = withContext(Dispatchers.IO) {
+                runCatching { playbackSourceResolver.resolvePlaybackSource(song, networkType) }.getOrNull()
             }
+            val resolvedUri = resolvedSource?.uri
+            val qualityBadge = resolvedSource?.qualityBadge ?: song.quality.badgeLabel
             val isDemoServer = withContext(Dispatchers.IO) {
                 runCatching { serverRepository.serverConfig.firstOrNull()?.isDemoMode == true }.getOrDefault(false)
             }
 
             val isDemoUri = resolvedUri?.scheme.equals(DEMO_SCHEME, ignoreCase = true)
             if (isDemoUri || (resolvedUri == null && isDemoServer)) {
-                startDemoPlayback(song, fallbackDurationMs)
+                startDemoPlayback(song, fallbackDurationMs, qualityBadge)
                 return@launch
             }
 
@@ -342,11 +404,11 @@ class AmpPlayerController @Inject constructor(
                 return@launch
             }
 
-            startRealPlayback(song, resolvedUri, fallbackDurationMs)
+            startRealPlayback(song, resolvedUri, fallbackDurationMs, qualityBadge)
         }
     }
 
-    private fun startDemoPlayback(song: Song, durationMs: Long) {
+    private fun startDemoPlayback(song: Song, durationMs: Long, qualityBadge: String) {
         isDemoPlayback = true
         mediaController?.pause()
 
@@ -357,6 +419,7 @@ class AmpPlayerController @Inject constructor(
                 isBuffering = false,
                 positionMs = 0L,
                 durationMs = durationMs,
+                activeQualityLabel = qualityBadge,
                 errorMessage = null
             )
         }
@@ -385,7 +448,12 @@ class AmpPlayerController @Inject constructor(
         }
     }
 
-    private suspend fun startRealPlayback(song: Song, uri: Uri, fallbackDurationMs: Long) {
+    private suspend fun startRealPlayback(
+        song: Song,
+        uri: Uri,
+        fallbackDurationMs: Long,
+        qualityBadge: String
+    ) {
         isDemoPlayback = false
         val controller = getOrConnectController()
         if (controller == null) {
@@ -417,6 +485,7 @@ class AmpPlayerController @Inject constructor(
             .setMediaMetadata(metadata)
             .build()
 
+        applyReplayGain(song)
         controller.setMediaItem(mediaItem)
         controller.prepare()
         controller.play()
@@ -426,6 +495,7 @@ class AmpPlayerController @Inject constructor(
                 currentSong = song,
                 durationMs = fallbackDurationMs,
                 positionMs = 0L,
+                activeQualityLabel = qualityBadge,
                 errorMessage = null
             )
         }
@@ -455,6 +525,22 @@ class AmpPlayerController @Inject constructor(
     }
 
     private fun handleTrackEnded() {
+        if (sleepTimerManager.onTrackFinished()) {
+            demoTickerJob?.cancel()
+            realProgressJob?.cancel()
+            if (!isDemoPlayback) {
+                mediaController?.pause()
+            }
+            _playbackState.update {
+                it.copy(
+                    isPlaying = false,
+                    isBuffering = false,
+                    positionMs = it.durationMs
+                )
+            }
+            return
+        }
+
         val nextIdx = QueueManager.nextIndex(
             currentIndex = queueState.currentIndex,
             size = queueState.queue.size,
@@ -480,6 +566,7 @@ class AmpPlayerController @Inject constructor(
     }
 
     private fun stopPlayback() {
+        instantMixJob?.cancel()
         loadTrackJob?.cancel()
         demoTickerJob?.cancel()
         realProgressJob?.cancel()
@@ -496,7 +583,8 @@ class AmpPlayerController @Inject constructor(
                 isPlaying = false,
                 isBuffering = false,
                 positionMs = 0L,
-                durationMs = 0L
+                durationMs = 0L,
+                activeQualityLabel = null
             )
         }
     }
@@ -554,20 +642,6 @@ class AmpPlayerController @Inject constructor(
                 },
                 ContextCompat.getMainExecutor(context)
             )
-        }
-    }
-
-    private fun detectNetworkType(): NetworkType {
-        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return NetworkType.WIFI
-        val activeNetwork = connectivityManager.activeNetwork ?: return NetworkType.WIFI
-        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return NetworkType.WIFI
-        return if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-        ) {
-            NetworkType.WIFI
-        } else {
-            NetworkType.CELLULAR
         }
     }
 
