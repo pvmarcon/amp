@@ -111,4 +111,43 @@ interface SubsonicApi {
         @QueryMap auth: Map<String, String>,
         @Query("id") id: String
     ): SubsonicEnvelope
+
+    @GET
+    suspend fun getStarred2(
+        @Url url: String,
+        @QueryMap auth: Map<String, String>
+    ): SubsonicEnvelope
+
+    @GET
+    suspend fun getSimilarSongs2(
+        @Url url: String,
+        @QueryMap auth: Map<String, String>,
+        @Query("id") id: String,
+        @Query("count") count: Int = 25
+    ): SubsonicEnvelope
+
+    @GET
+    suspend fun createPlaylist(
+        @Url url: String,
+        @QueryMap auth: Map<String, String>,
+        @Query("name") name: String,
+        @Query("songId") songIds: List<String> = emptyList()
+    ): SubsonicEnvelope
+
+    @GET
+    suspend fun updatePlaylist(
+        @Url url: String,
+        @QueryMap auth: Map<String, String>,
+        @Query("playlistId") playlistId: String,
+        @Query("name") name: String? = null,
+        @Query("songIdToAdd") songIdsToAdd: List<String> = emptyList(),
+        @Query("songIndexToRemove") songIndicesToRemove: List<Int> = emptyList()
+    ): SubsonicEnvelope
+
+    @GET
+    suspend fun deletePlaylist(
+        @Url url: String,
+        @QueryMap auth: Map<String, String>,
+        @Query("id") id: String
+    ): SubsonicEnvelope
 }

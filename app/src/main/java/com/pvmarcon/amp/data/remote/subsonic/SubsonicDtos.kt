@@ -46,7 +46,11 @@ data class SubsonicResponseDto(
     @SerialName("lyricsList")
     val lyricsList: LyricsListDto? = null,
     @SerialName("lyrics")
-    val lyrics: LegacyLyricsDto? = null
+    val lyrics: LegacyLyricsDto? = null,
+    @SerialName("starred2")
+    val starred2: Starred2Dto? = null,
+    @SerialName("similarSongs2")
+    val similarSongs2: SimilarSongs2Dto? = null
 ) {
     val isOk: Boolean get() = status.equals("ok", ignoreCase = true)
 }
@@ -167,7 +171,21 @@ data class SongDto(
     @SerialName("starred")
     val starred: String? = null,
     @SerialName("playCount")
-    val playCount: Long = 0L
+    val playCount: Long = 0L,
+    @SerialName("replayGain")
+    val replayGain: ReplayGainDto? = null
+)
+
+@Serializable
+data class ReplayGainDto(
+    @SerialName("trackGain")
+    val trackGain: Double? = null,
+    @SerialName("albumGain")
+    val albumGain: Double? = null,
+    @SerialName("trackPeak")
+    val trackPeak: Double? = null,
+    @SerialName("albumPeak")
+    val albumPeak: Double? = null
 )
 
 @Serializable
@@ -288,4 +306,18 @@ data class LegacyLyricsDto(
     val title: String? = null,
     @SerialName("value")
     val value: String? = null
+)
+
+@Serializable
+data class Starred2Dto(
+    @SerialName("album")
+    val album: List<AlbumDto> = emptyList(),
+    @SerialName("song")
+    val song: List<SongDto> = emptyList()
+)
+
+@Serializable
+data class SimilarSongs2Dto(
+    @SerialName("song")
+    val song: List<SongDto> = emptyList()
 )

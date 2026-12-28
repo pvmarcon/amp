@@ -6,10 +6,23 @@ import com.pvmarcon.amp.domain.model.AudioQualityInfo
 import com.pvmarcon.amp.domain.model.Genre
 import com.pvmarcon.amp.domain.model.LyricsLine
 import com.pvmarcon.amp.domain.model.Playlist
+import com.pvmarcon.amp.domain.model.ReplayGainInfo
 import com.pvmarcon.amp.domain.model.SearchResults
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.model.SyncedLyrics
 import com.pvmarcon.amp.domain.parser.LrcParser
+
+fun ReplayGainDto.toDomain(): ReplayGainInfo? {
+    if (trackGain == null && albumGain == null && trackPeak == null && albumPeak == null) {
+        return null
+    }
+    return ReplayGainInfo(
+        trackGainDb = trackGain,
+        albumGainDb = albumGain,
+        trackPeak = trackPeak,
+        albumPeak = albumPeak
+    )
+}
 
 fun SongDto.toDomain(): Song {
     val format = resolveAudioFormat(suffix = suffix, contentType = contentType)
@@ -33,7 +46,8 @@ fun SongDto.toDomain(): Song {
             bitRateKbps = bitRate,
             sampleRateHz = samplingRate,
             bitDepth = bitDepth
-        )
+        ),
+        replayGain = replayGain?.toDomain()
     )
 }
 
