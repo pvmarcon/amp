@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -63,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.domain.model.RepeatMode
 import com.pvmarcon.amp.domain.model.Song
+import com.pvmarcon.amp.domain.model.SyncedLyrics
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.components.formatDurationMs
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -79,6 +82,9 @@ internal fun PlayerModeContent(
     song: Song,
     playbackState: PlaybackState,
     coverArtUrl: String?,
+    lyrics: SyncedLyrics?,
+    isLoadingLyrics: Boolean,
+    activeLyricIndex: Int,
     onPlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
@@ -88,11 +94,13 @@ internal fun PlayerModeContent(
     onToggleStar: () -> Unit,
     onStartInstantMix: () -> Unit,
     onOpenSleepTimer: () -> Unit,
-    onOpenShare: () -> Unit
+    onOpenShare: () -> Unit,
+    onExpandLyrics: () -> Unit
 ) {
     val dynamicColors = LocalDynamicAlbumColors.current
     val reducedMotion = LocalReducedMotion.current
     val haptics = LocalHapticFeedback.current
+    val scrollState = rememberScrollState()
 
     val artworkScale by animateFloatAsState(
         targetValue = if (playbackState.isPlaying) 1.0f else 0.88f,
@@ -113,15 +121,15 @@ internal fun PlayerModeContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(scrollState)
             .padding(horizontal = AmpSpacing.Xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceEvenly
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Spacer(modifier = Modifier.height(AmpSpacing.Sm))
+
         // Large square artwork with smooth scale animation in graphicsLayer
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false),
+            modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
             ArtworkImage(
@@ -130,7 +138,7 @@ internal fun PlayerModeContent(
                 contentDescription = "Capa de ${song.album}",
                 cornerRadius = AmpRadii.Large,
                 modifier = Modifier
-                    .widthIn(max = 340.dp)
+                    .widthIn(max = 320.dp)
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .graphicsLayer {
@@ -141,7 +149,7 @@ internal fun PlayerModeContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(AmpSpacing.Md))
+        Spacer(modifier = Modifier.height(AmpSpacing.Lg))
 
         // Track title, artist, and favorite button
         Row(
@@ -393,6 +401,18 @@ internal fun PlayerModeContent(
                 onClick = onOpenShare
             )
         }
+
+        Spacer(modifier = Modifier.height(AmpSpacing.Lg))
+
+        // Spotify-style inline expandable lyrics card
+        NowPlayingLyricsCard(
+            lyrics = lyrics,
+            isLoadingLyrics = isLoadingLyrics,
+            activeLyricIndex = activeLyricIndex,
+            onExpand = onExpandLyrics
+        )
+
+        Spacer(modifier = Modifier.height(AmpSpacing.Md))
     }
 }
 

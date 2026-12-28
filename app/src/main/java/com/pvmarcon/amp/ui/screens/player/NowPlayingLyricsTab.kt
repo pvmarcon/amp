@@ -1,6 +1,7 @@
 package com.pvmarcon.amp.ui.screens.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -56,22 +59,26 @@ internal fun LyricsModeContent(
     lyricsState: LyricsUiState,
     coverArtUrl: String?,
     onPlayPause: () -> Unit,
-    onSeekTo: (Long) -> Unit
+    onSeekTo: (Long) -> Unit,
+    onCollapse: () -> Unit
 ) {
     val dynamicColors = LocalDynamicAlbumColors.current
     val reducedMotion = LocalReducedMotion.current
     val listState = rememberLazyListState()
+    val lyrics = lyricsState.lyrics
+    val sourceLabel = lyrics?.source?.trim().takeUnless { it.isNullOrEmpty() }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = AmpSpacing.Md)
+            .testTag("now_playing_lyrics_fullscreen")
     ) {
-        // Compact header with current track and play/pause
+        // Fullscreen top bar with track metadata, optional source badge, play/pause, and collapse button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = AmpSpacing.Xs),
+                .padding(vertical = AmpSpacing.Sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
         ) {
@@ -82,7 +89,10 @@ internal fun LyricsModeContent(
                 cornerRadius = AmpRadii.Small,
                 modifier = Modifier.size(44.dp)
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
                     text = song.title,
                     style = AmpTextStyles.Headline,
@@ -90,13 +100,22 @@ internal fun LyricsModeContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = song.artist,
-                    style = AmpTextStyles.Footnote,
-                    color = AmpColors.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
+                ) {
+                    Text(
+                        text = song.artist,
+                        style = AmpTextStyles.Footnote,
+                        color = AmpColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (sourceLabel != null) {
+                        LyricsSourceBadge(source = sourceLabel)
+                    }
+                }
             }
             IconButton(
                 onClick = onPlayPause,
@@ -111,11 +130,32 @@ internal fun LyricsModeContent(
                     modifier = Modifier.size(28.dp)
                 )
             }
+            IconButton(
+                onClick = onCollapse,
+                modifier = Modifier
+                    .size(AmpSpacing.TouchTargetMin)
+                    .testTag("now_playing_lyrics_collapse")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(AmpColors.Canvas.copy(alpha = 0.36f))
+                        .border(width = 1.dp, color = AmpColors.Hairline, shape = CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloseFullscreen,
+                        contentDescription = "Recolher letras",
+                        tint = AmpColors.TextPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
 
         HorizontalDivider(thickness = 0.5.dp, color = AmpColors.Hairline)
 
-        val lyrics = lyricsState.lyrics
         when {
             lyricsState.isLoading -> {
                 Box(

@@ -1,5 +1,6 @@
 package com.pvmarcon.amp.ui.screens.player
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Snackbar
@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pvmarcon.amp.domain.model.Song
+import com.pvmarcon.amp.domain.parser.LrcParser
 import com.pvmarcon.amp.ui.components.AudioQualityBadge
 import com.pvmarcon.amp.ui.share.ShareCardBottomSheet
 import com.pvmarcon.amp.ui.share.ShareCardData
@@ -68,7 +70,6 @@ import kotlinx.coroutines.launch
 
 enum class NowPlayingMode {
     PLAYER,
-    LYRICS,
     QUEUE
 }
 
@@ -85,10 +86,19 @@ fun NowPlayingScreen(
     val song = playbackState.currentSong ?: return
 
     var activeMode by remember { mutableStateOf(NowPlayingMode.PLAYER) }
+    var isLyricsExpanded by rememberSaveable { mutableStateOf(false) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+
+    BackHandler(enabled = isLyricsExpanded) {
+        isLyricsExpanded = false
+    }
+
+    val activeLyricIndex = remember(lyricsState.lyrics, playbackState.positionMs) {
+        lyricsState.lyrics?.let { LrcParser.findActiveLineIndex(it, playbackState.positionMs) } ?: -1
+    }
 
     val showFeedback: (String) -> Unit = { message ->
         coroutineScope.launch {
@@ -113,79 +123,100 @@ fun NowPlayingScreen(
             .navigationBarsPadding()
             .testTag("now_playing_screen")
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Top bar with collapse chevron, album title, and audio quality badge
-            NowPlayingTopBar(
-                albumTitle = song.album,
-                song = song,
-                activeQualityLabel = playbackState.activeQualityLabel,
-                onCollapse = onCollapse
-            )
+        AnimatedContent(
+            targetState = isLyricsExpanded,
+            transitionSpec = {
+                val duration = if (reducedMotion) {
+                    AmpMotion.ReducedMotionDurationMs
+                } else {
+                    AmpMotion.TransitionDurationMs
+                }
+                fadeIn(tween(duration, easing = AmpMotion.AmpEasing)) togetherWith
+                    fadeOut(tween(duration / 2, easing = AmpMotion.AmpEasing))
+            },
+            label = "now_playing_lyrics_expanded"
+        ) { expanded ->
+            if (expanded) {
+                LyricsModeContent(
+                    song = song,
+                    playbackState = playbackState,
+                    lyricsState = lyricsState,
+                    coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 200),
+                    onPlayPause = viewModel::playPause,
+                    onSeekTo = viewModel::seekTo,
+                    onCollapse = { isLyricsExpanded = false }
+                )
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Top bar with collapse chevron, album title, and audio quality badge
+                    NowPlayingTopBar(
+                        albumTitle = song.album,
+                        song = song,
+                        activeQualityLabel = playbackState.activeQualityLabel,
+                        onCollapse = onCollapse
+                    )
 
-            // Main content area switching between Player, Synced Lyrics, and Queue
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
-                AnimatedContent(
-                    targetState = activeMode,
-                    transitionSpec = {
-                        val duration = if (reducedMotion) {
-                            AmpMotion.ReducedMotionDurationMs
-                        } else {
-                            AmpMotion.TransitionDurationMs
-                        }
-                        fadeIn(tween(duration, easing = AmpMotion.AmpEasing)) togetherWith
-                            fadeOut(tween(duration / 2, easing = AmpMotion.AmpEasing))
-                    },
-                    label = "now_playing_mode"
-                ) { mode ->
-                    when (mode) {
-                        NowPlayingMode.PLAYER -> PlayerModeContent(
-                            song = song,
-                            playbackState = playbackState,
-                            coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 800),
-                            onPlayPause = viewModel::playPause,
-                            onSkipNext = viewModel::skipNext,
-                            onSkipPrevious = viewModel::skipPrevious,
-                            onSeekTo = viewModel::seekTo,
-                            onToggleShuffle = viewModel::toggleShuffle,
-                            onCycleRepeat = viewModel::cycleRepeatMode,
-                            onToggleStar = viewModel::toggleStar,
-                            onStartInstantMix = {
-                                viewModel.startInstantMix()
-                                showFeedback("Estação criada com base em \"${song.title}\"")
+                    // Main content area switching between Player (with inline Lyrics Card) and Queue
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        AnimatedContent(
+                            targetState = activeMode,
+                            transitionSpec = {
+                                val duration = if (reducedMotion) {
+                                    AmpMotion.ReducedMotionDurationMs
+                                } else {
+                                    AmpMotion.TransitionDurationMs
+                                }
+                                fadeIn(tween(duration, easing = AmpMotion.AmpEasing)) togetherWith
+                                    fadeOut(tween(duration / 2, easing = AmpMotion.AmpEasing))
                             },
-                            onOpenSleepTimer = { showSleepTimerSheet = true },
-                            onOpenShare = { showShareSheet = true }
-                        )
+                            label = "now_playing_mode"
+                        ) { mode ->
+                            when (mode) {
+                                NowPlayingMode.PLAYER -> PlayerModeContent(
+                                    song = song,
+                                    playbackState = playbackState,
+                                    coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 800),
+                                    lyrics = lyricsState.lyrics,
+                                    isLoadingLyrics = lyricsState.isLoading,
+                                    activeLyricIndex = activeLyricIndex,
+                                    onPlayPause = viewModel::playPause,
+                                    onSkipNext = viewModel::skipNext,
+                                    onSkipPrevious = viewModel::skipPrevious,
+                                    onSeekTo = viewModel::seekTo,
+                                    onToggleShuffle = viewModel::toggleShuffle,
+                                    onCycleRepeat = viewModel::cycleRepeatMode,
+                                    onToggleStar = viewModel::toggleStar,
+                                    onStartInstantMix = {
+                                        viewModel.startInstantMix()
+                                        showFeedback("Estação criada com base em \"${song.title}\"")
+                                    },
+                                    onOpenSleepTimer = { showSleepTimerSheet = true },
+                                    onOpenShare = { showShareSheet = true },
+                                    onExpandLyrics = { isLyricsExpanded = true }
+                                )
 
-                        NowPlayingMode.LYRICS -> LyricsModeContent(
-                            song = song,
-                            playbackState = playbackState,
-                            lyricsState = lyricsState,
-                            coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 200),
-                            onPlayPause = viewModel::playPause,
-                            onSeekTo = viewModel::seekTo
-                        )
-
-                        NowPlayingMode.QUEUE -> QueueModeContent(
-                            playbackState = playbackState,
-                            coverArtUrlBuilder = { id -> viewModel.buildCoverArtUrl(id, sizePx = 200) },
-                            onPlayIndex = viewModel::playQueueIndex,
-                            onReorder = viewModel::reorderQueue,
-                            onRemove = viewModel::removeFromQueue
-                        )
+                                NowPlayingMode.QUEUE -> QueueModeContent(
+                                    playbackState = playbackState,
+                                    coverArtUrlBuilder = { id -> viewModel.buildCoverArtUrl(id, sizePx = 200) },
+                                    onPlayIndex = viewModel::playQueueIndex,
+                                    onReorder = viewModel::reorderQueue,
+                                    onRemove = viewModel::removeFromQueue
+                                )
+                            }
+                        }
                     }
+
+                    // Bottom mode switcher bar (Player / Fila)
+                    NowPlayingModeBar(
+                        activeMode = activeMode,
+                        onSelectMode = { activeMode = it }
+                    )
                 }
             }
-
-            // Bottom mode switcher bar
-            NowPlayingModeBar(
-                activeMode = activeMode,
-                onSelectMode = { activeMode = it }
-            )
         }
 
         SnackbarHost(
@@ -341,14 +372,6 @@ private fun NowPlayingModeBar(
             accentColor = dynamicColors.accent,
             onClick = { onSelectMode(NowPlayingMode.PLAYER) },
             testTag = "now_playing_tab_player"
-        )
-        ModeTabButton(
-            icon = Icons.Rounded.Lyrics,
-            label = "Letras",
-            isSelected = activeMode == NowPlayingMode.LYRICS,
-            accentColor = dynamicColors.accent,
-            onClick = { onSelectMode(NowPlayingMode.LYRICS) },
-            testTag = "now_playing_tab_lyrics"
         )
         ModeTabButton(
             icon = Icons.AutoMirrored.Rounded.QueueMusic,
