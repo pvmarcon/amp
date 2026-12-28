@@ -25,6 +25,19 @@ data class AudioQualityInfo(
         }
 }
 
+data class ReplayGainInfo(
+    val trackGainDb: Double? = null,
+    val albumGainDb: Double? = null,
+    val trackPeak: Double? = null,
+    val albumPeak: Double? = null
+)
+
+enum class ReplayGainMode {
+    OFF,
+    TRACK,
+    ALBUM
+}
+
 enum class NetworkType {
     WIFI,
     CELLULAR
@@ -33,12 +46,32 @@ enum class NetworkType {
 data class TranscodingProfile(
     val format: String = "raw",   // "raw" = original/lossless, or "opus", "mp3"
     val maxBitRateKbps: Int = 0   // 0 = unlimited
-)
+) {
+    val isOriginal: Boolean
+        get() = format.equals("raw", ignoreCase = true) || maxBitRateKbps <= 0
+
+    val shortLabel: String
+        get() = if (isOriginal) {
+            "Original"
+        } else {
+            "${format.uppercase()} $maxBitRateKbps kbps"
+        }
+}
 
 data class StreamQualitySettings(
     val wifiProfile: TranscodingProfile = TranscodingProfile(format = "raw", maxBitRateKbps = 0),
     val cellularProfile: TranscodingProfile = TranscodingProfile(format = "opus", maxBitRateKbps = 192),
-    val offlineOnlyMode: Boolean = false
+    val downloadProfile: TranscodingProfile = TranscodingProfile(format = "opus", maxBitRateKbps = 192),
+    val offlineOnlyMode: Boolean = false,
+    val downloadWifiOnly: Boolean = true,
+    val streamCacheLimitMb: Int = 1024,
+    val replayGainMode: ReplayGainMode = ReplayGainMode.TRACK
+)
+
+data class StorageStats(
+    val downloadedBytes: Long = 0L,
+    val downloadedCount: Int = 0,
+    val streamCacheBytes: Long = 0L
 )
 
 data class Song(
@@ -57,7 +90,8 @@ data class Song(
     val isStarred: Boolean = false,
     val playCount: Long = 0,
     val quality: AudioQualityInfo = AudioQualityInfo(format = "FLAC", bitRateKbps = null),
-    // Phase 3 extensibility hooks (offline & caching)
+    val replayGain: ReplayGainInfo? = null,
+    // Offline & caching fields
     val downloadStatus: DownloadStatus = DownloadStatus.NOT_DOWNLOADED,
     val localPath: String? = null
 )

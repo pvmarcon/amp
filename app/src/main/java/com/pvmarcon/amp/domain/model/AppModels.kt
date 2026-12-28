@@ -10,7 +10,14 @@ data class ServerConfig(
     val username: String,
     val passwordOrApiKey: String,
     val authMode: AuthMode = AuthMode.SUBSONIC_TOKEN,
-    val isDemoMode: Boolean = false
+    val isDemoMode: Boolean = false,
+    val localBaseUrl: String? = null,
+    val autoSwitchLocalUrl: Boolean = true
+)
+
+data class ActiveEndpointInfo(
+    val activeUrl: String,
+    val isUsingLocal: Boolean
 )
 
 sealed interface ConnectionResult {
@@ -50,6 +57,21 @@ enum class RepeatMode {
     ONE
 }
 
+enum class SleepTimerMode {
+    OFF,
+    MINUTES_15,
+    MINUTES_30,
+    MINUTES_60,
+    END_OF_TRACK
+}
+
+data class SleepTimerState(
+    val mode: SleepTimerMode = SleepTimerMode.OFF,
+    val remainingMs: Long? = null
+) {
+    val isActive: Boolean get() = mode != SleepTimerMode.OFF
+}
+
 data class PlaybackState(
     val currentSong: Song? = null,
     val queue: List<Song> = emptyList(),
@@ -60,6 +82,8 @@ data class PlaybackState(
     val durationMs: Long = 0L,
     val shuffleEnabled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
+    val sleepTimer: SleepTimerState = SleepTimerState(),
+    val activeQualityLabel: String? = null,
     val errorMessage: String? = null
 )
 
