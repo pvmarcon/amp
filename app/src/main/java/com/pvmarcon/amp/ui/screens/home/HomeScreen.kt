@@ -20,8 +20,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,11 +38,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pvmarcon.amp.domain.model.Album
+import com.pvmarcon.amp.domain.model.LibraryDiagnosticSeverity
+import com.pvmarcon.amp.domain.model.LibrarySyncDiagnostic
 import com.pvmarcon.amp.ui.components.AlbumCard
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -146,7 +153,7 @@ fun HomeScreen(
             }
         }
 
-        if (uiState.errorMessage != null) {
+        if (uiState.errorMessage != null && uiState.syncDiagnostic == null) {
             HomeErrorBanner(
                 message = uiState.errorMessage!!,
                 onRetry = viewModel::syncLibrary,
@@ -154,8 +161,18 @@ fun HomeScreen(
             )
         }
 
+        if (!uiState.isEmpty && uiState.syncDiagnostic != null) {
+            HomeDiagnosticBanner(
+                diagnostic = uiState.syncDiagnostic!!,
+                isSyncing = uiState.isSyncing,
+                onRetry = viewModel::syncLibrary,
+                onDismiss = viewModel::dismissDiagnostic
+            )
+        }
+
         if (uiState.isEmpty && !uiState.isSyncing) {
             HomeEmptyState(
+                diagnostic = uiState.syncDiagnostic,
                 accentColor = palette.accent,
                 onAccentColor = palette.onAccent,
                 onSyncClick = viewModel::syncLibrary,
@@ -331,12 +348,119 @@ private fun HomeErrorBanner(
 }
 
 @Composable
+private fun HomeDiagnosticBanner(
+    diagnostic: LibrarySyncDiagnostic,
+    isSyncing: Boolean,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val borderColor = when (diagnostic.severity) {
+        LibraryDiagnosticSeverity.WARNING -> AmpColors.Warning.copy(alpha = 0.45f)
+        LibraryDiagnosticSeverity.ERROR -> AmpColors.Error.copy(alpha = 0.45f)
+        LibraryDiagnosticSeverity.INFO -> AmpColors.Hairline
+    }
+    val iconVector = when (diagnostic.severity) {
+        LibraryDiagnosticSeverity.WARNING -> Icons.Rounded.WarningAmber
+        LibraryDiagnosticSeverity.ERROR -> Icons.Rounded.ErrorOutline
+        LibraryDiagnosticSeverity.INFO -> Icons.Rounded.Info
+    }
+    val iconTint = when (diagnostic.severity) {
+        LibraryDiagnosticSeverity.WARNING -> AmpColors.Warning
+        LibraryDiagnosticSeverity.ERROR -> AmpColors.Error
+        LibraryDiagnosticSeverity.INFO -> AmpColors.TextSecondary
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Xs)
+            .clip(AmpRadii.MediumShape)
+            .background(AmpColors.Surface1)
+            .border(1.dp, borderColor, AmpRadii.MediumShape)
+            .padding(
+                start = AmpSpacing.Md,
+                end = AmpSpacing.Md,
+                top = AmpSpacing.Sm,
+                bottom = AmpSpacing.Xxs
+            )
+            .testTag("home_diagnostic_banner"),
+        verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xxs)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
+        ) {
+            Icon(
+                imageVector = iconVector,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = diagnostic.title,
+                style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
+                color = AmpColors.TextPrimary
+            )
+        }
+        Text(
+            text = diagnostic.message,
+            style = AmpTextStyles.Footnote,
+            color = AmpColors.TextSecondary
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(
+                onClick = onRetry,
+                enabled = !isSyncing,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                    .testTag("home_diagnostic_retry_button")
+            ) {
+                Text(
+                    text = "Atualizar",
+                    style = AmpTextStyles.Subhead,
+                    color = AmpColors.DefaultAccentLight
+                )
+            }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                    .testTag("home_diagnostic_dismiss_button")
+            ) {
+                Text(
+                    text = "Dispensar",
+                    style = AmpTextStyles.Subhead,
+                    color = AmpColors.TextSecondary
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun HomeEmptyState(
+    diagnostic: LibrarySyncDiagnostic?,
     accentColor: androidx.compose.ui.graphics.Color,
     onAccentColor: androidx.compose.ui.graphics.Color,
     onSyncClick: () -> Unit,
     contentBottomPadding: Dp
 ) {
+    val iconVector = when (diagnostic?.severity) {
+        LibraryDiagnosticSeverity.WARNING -> Icons.Rounded.WarningAmber
+        LibraryDiagnosticSeverity.ERROR -> Icons.Rounded.ErrorOutline
+        LibraryDiagnosticSeverity.INFO -> Icons.Rounded.Info
+        null -> Icons.Rounded.Album
+    }
+    val iconTint = when (diagnostic?.severity) {
+        LibraryDiagnosticSeverity.WARNING -> AmpColors.Warning
+        LibraryDiagnosticSeverity.ERROR -> AmpColors.Error
+        LibraryDiagnosticSeverity.INFO -> AmpColors.TextSecondary
+        null -> AmpColors.TextTertiary
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -350,22 +474,25 @@ private fun HomeEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
-            imageVector = Icons.Rounded.Album,
+            imageVector = iconVector,
             contentDescription = null,
-            tint = AmpColors.TextTertiary,
+            tint = iconTint,
             modifier = Modifier.size(56.dp)
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Md))
         Text(
-            text = "Sua biblioteca ainda está vazia",
+            text = diagnostic?.title ?: "Sua biblioteca ainda está vazia",
             style = AmpTextStyles.Title3,
-            color = AmpColors.TextPrimary
+            color = AmpColors.TextPrimary,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Xs))
         Text(
-            text = "Sincronize com o servidor para ver seus álbuns recentes e descobertas.",
+            text = diagnostic?.message
+                ?: "Sincronize com o servidor para ver seus álbuns recentes e descobertas.",
             style = AmpTextStyles.Subhead,
-            color = AmpColors.TextSecondary
+            color = AmpColors.TextSecondary,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Lg))
         Button(

@@ -3,6 +3,7 @@ package com.pvmarcon.amp.ui.screens.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pvmarcon.amp.domain.model.HomeFeed
+import com.pvmarcon.amp.domain.model.LibrarySyncDiagnostic
 import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,7 +19,8 @@ data class HomeUiState(
     val feed: HomeFeed = HomeFeed(),
     val isSyncing: Boolean = false,
     val isDemoMode: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val syncDiagnostic: LibrarySyncDiagnostic? = null
 ) {
     val isEmpty: Boolean
         get() = feed.recentlyPlayed.isEmpty() &&
@@ -40,13 +42,15 @@ class HomeViewModel @Inject constructor(
         libraryRepository.observeHomeFeed(),
         serverRepository.serverConfig,
         isSyncing,
-        errorMessage
-    ) { feed, config, syncing, error ->
+        errorMessage,
+        libraryRepository.observeSyncDiagnostic()
+    ) { feed, config, syncing, error, diagnostic ->
         HomeUiState(
             feed = feed,
             isSyncing = syncing,
             isDemoMode = config?.isDemoMode == true,
-            errorMessage = error
+            errorMessage = error,
+            syncDiagnostic = diagnostic
         )
     }.stateIn(
         scope = viewModelScope,
@@ -72,5 +76,9 @@ class HomeViewModel @Inject constructor(
 
     fun dismissError() {
         errorMessage.value = null
+    }
+
+    fun dismissDiagnostic() {
+        libraryRepository.clearSyncDiagnostic()
     }
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.Artist
 import com.pvmarcon.amp.domain.model.Genre
+import com.pvmarcon.amp.domain.model.LibrarySyncDiagnostic
 import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.repository.LibraryRepository
@@ -39,7 +40,9 @@ data class LibraryUiState(
     val playlists: List<Playlist> = emptyList(),
     val genres: List<Genre> = emptyList(),
     val currentSongId: String? = null,
-    val isPlaying: Boolean = false
+    val isPlaying: Boolean = false,
+    val isSyncing: Boolean = false,
+    val syncDiagnostic: LibrarySyncDiagnostic? = null
 ) {
     val displayedSongs: List<Song>
         get() = if (selectedGenre.isNullOrBlank()) {
@@ -57,6 +60,11 @@ private data class LibraryCatalogSnapshot(
     val genres: List<Genre> = emptyList()
 )
 
+private data class LibrarySyncSnapshot(
+    val isSyncing: Boolean = false,
+    val diagnostic: LibrarySyncDiagnostic? = null
+)
+
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
@@ -66,6 +74,7 @@ class LibraryViewModel @Inject constructor(
 
     private val selectedTab = MutableStateFlow(LibraryTab.ALBUMS)
     private val selectedGenre = MutableStateFlow<String?>(null)
+    private val isSyncing = MutableStateFlow(false)
 
     private val catalogFlow = combine(
         libraryRepository.observeAlbums(),
@@ -83,12 +92,23 @@ class LibraryViewModel @Inject constructor(
         )
     }
 
+    private val syncFlow = combine(
+        isSyncing,
+        libraryRepository.observeSyncDiagnostic()
+    ) { syncing, diagnostic ->
+        LibrarySyncSnapshot(
+            isSyncing = syncing,
+            diagnostic = diagnostic
+        )
+    }
+
     val uiState: StateFlow<LibraryUiState> = combine(
         selectedTab,
         selectedGenre,
         catalogFlow,
-        playerController.playbackState
-    ) { tab, genre, catalog, playback ->
+        playerController.playbackState,
+        syncFlow
+    ) { tab, genre, catalog, playback, sync ->
         LibraryUiState(
             selectedTab = tab,
             selectedGenre = genre,
@@ -98,7 +118,9 @@ class LibraryViewModel @Inject constructor(
             playlists = catalog.playlists,
             genres = catalog.genres,
             currentSongId = playback.currentSong?.id,
-            isPlaying = playback.isPlaying
+            isPlaying = playback.isPlaying,
+            isSyncing = sync.isSyncing,
+            syncDiagnostic = sync.diagnostic
         )
     }.stateIn(
         scope = viewModelScope,
@@ -117,6 +139,19 @@ class LibraryViewModel @Inject constructor(
 
     fun clearGenreFilter() {
         selectedGenre.value = null
+    }
+
+    fun syncLibrary() {
+        if (isSyncing.value) return
+        viewModelScope.launch {
+            isSyncing.value = true
+            libraryRepository.syncLibrary()
+            isSyncing.value = false
+        }
+    }
+
+    fun dismissDiagnostic() {
+        libraryRepository.clearSyncDiagnostic()
     }
 
     fun playAllSongs(shuffled: Boolean = false) {

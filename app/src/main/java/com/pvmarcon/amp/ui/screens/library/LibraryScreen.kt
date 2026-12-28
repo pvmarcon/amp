@@ -27,11 +27,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -50,6 +54,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,6 +63,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.Artist
 import com.pvmarcon.amp.domain.model.Genre
+import com.pvmarcon.amp.domain.model.LibraryDiagnosticSeverity
+import com.pvmarcon.amp.domain.model.LibrarySyncDiagnostic
 import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.ui.components.AlbumCard
@@ -148,24 +155,53 @@ fun LibraryScreen(
             }
         }
 
+        val currentTabHasItems = when (uiState.selectedTab) {
+            LibraryTab.ALBUMS -> uiState.albums.isNotEmpty()
+            LibraryTab.ARTISTS -> uiState.artists.isNotEmpty()
+            LibraryTab.SONGS -> uiState.displayedSongs.isNotEmpty()
+            LibraryTab.PLAYLISTS -> uiState.playlists.isNotEmpty()
+            LibraryTab.GENRES -> uiState.genres.isNotEmpty()
+        }
+
+        if (uiState.syncDiagnostic != null && currentTabHasItems) {
+            LibraryDiagnosticBanner(
+                diagnostic = uiState.syncDiagnostic!!,
+                isSyncing = uiState.isSyncing,
+                onRetry = viewModel::syncLibrary,
+                onDismiss = viewModel::dismissDiagnostic
+            )
+        }
+
         when (uiState.selectedTab) {
             LibraryTab.ALBUMS -> AlbumsGridTab(
                 albums = uiState.albums,
+                syncDiagnostic = uiState.syncDiagnostic,
+                isSyncing = uiState.isSyncing,
+                accentColor = palette.accent,
+                onAccentColor = palette.onAccent,
                 coverArtUrlProvider = viewModel::coverArtUrl,
                 onAlbumClick = onAlbumClick,
+                onSyncClick = viewModel::syncLibrary,
                 contentBottomPadding = contentBottomPadding
             )
 
             LibraryTab.ARTISTS -> ArtistsListTab(
                 artists = uiState.artists,
+                syncDiagnostic = uiState.syncDiagnostic,
+                isSyncing = uiState.isSyncing,
+                accentColor = palette.accent,
+                onAccentColor = palette.onAccent,
                 coverArtUrlProvider = viewModel::coverArtUrl,
                 onArtistClick = onArtistClick,
+                onSyncClick = viewModel::syncLibrary,
                 contentBottomPadding = contentBottomPadding
             )
 
             LibraryTab.SONGS -> SongsListTab(
                 songs = uiState.displayedSongs,
                 selectedGenre = uiState.selectedGenre,
+                syncDiagnostic = uiState.syncDiagnostic,
+                isSyncing = uiState.isSyncing,
                 currentSongId = uiState.currentSongId,
                 isPlaying = uiState.isPlaying,
                 accentColor = palette.accent,
@@ -176,19 +212,30 @@ fun LibraryScreen(
                 onSongClick = viewModel::playSongAt,
                 onToggleStar = viewModel::toggleStar,
                 onClearGenre = viewModel::clearGenreFilter,
+                onSyncClick = viewModel::syncLibrary,
                 contentBottomPadding = contentBottomPadding
             )
 
             LibraryTab.PLAYLISTS -> PlaylistsListTab(
                 playlists = uiState.playlists,
+                syncDiagnostic = uiState.syncDiagnostic,
+                isSyncing = uiState.isSyncing,
+                accentColor = palette.accent,
+                onAccentColor = palette.onAccent,
                 coverArtUrlProvider = viewModel::coverArtUrl,
                 onPlaylistClick = onPlaylistClick,
+                onSyncClick = viewModel::syncLibrary,
                 contentBottomPadding = contentBottomPadding
             )
 
             LibraryTab.GENRES -> GenresListTab(
                 genres = uiState.genres,
+                syncDiagnostic = uiState.syncDiagnostic,
+                isSyncing = uiState.isSyncing,
+                accentColor = palette.accent,
+                onAccentColor = palette.onAccent,
                 onGenreClick = viewModel::filterByGenre,
+                onSyncClick = viewModel::syncLibrary,
                 contentBottomPadding = contentBottomPadding
             )
         }
@@ -240,15 +287,27 @@ private fun LibraryTabChip(
 @Composable
 private fun AlbumsGridTab(
     albums: List<Album>,
+    syncDiagnostic: LibrarySyncDiagnostic?,
+    isSyncing: Boolean,
+    accentColor: Color,
+    onAccentColor: Color,
     coverArtUrlProvider: (String?) -> String?,
     onAlbumClick: (String) -> Unit,
+    onSyncClick: () -> Unit,
     contentBottomPadding: Dp
 ) {
     if (albums.isEmpty()) {
         LibraryEmptyState(
-            title = "Nenhum álbum encontrado",
-            subtitle = "Sincronize sua biblioteca na aba Início para carregar seus álbuns.",
-            contentBottomPadding = contentBottomPadding
+            title = syncDiagnostic?.title ?: "Nenhum álbum encontrado",
+            subtitle = syncDiagnostic?.message
+                ?: "Sincronize sua biblioteca para carregar seus álbuns.",
+            contentBottomPadding = contentBottomPadding,
+            actionLabel = "Atualizar",
+            onActionClick = onSyncClick,
+            actionEnabled = !isSyncing,
+            accentColor = accentColor,
+            onAccentColor = onAccentColor,
+            severity = syncDiagnostic?.severity
         )
         return
     }
@@ -287,15 +346,27 @@ private fun AlbumsGridTab(
 @Composable
 private fun ArtistsListTab(
     artists: List<Artist>,
+    syncDiagnostic: LibrarySyncDiagnostic?,
+    isSyncing: Boolean,
+    accentColor: Color,
+    onAccentColor: Color,
     coverArtUrlProvider: (String?) -> String?,
     onArtistClick: (String) -> Unit,
+    onSyncClick: () -> Unit,
     contentBottomPadding: Dp
 ) {
     if (artists.isEmpty()) {
         LibraryEmptyState(
-            title = "Nenhum artista encontrado",
-            subtitle = "Seus artistas aparecerão aqui após a sincronização.",
-            contentBottomPadding = contentBottomPadding
+            title = syncDiagnostic?.title ?: "Nenhum artista encontrado",
+            subtitle = syncDiagnostic?.message
+                ?: "Seus artistas aparecerão aqui após a sincronização.",
+            contentBottomPadding = contentBottomPadding,
+            actionLabel = "Atualizar",
+            onActionClick = onSyncClick,
+            actionEnabled = !isSyncing,
+            accentColor = accentColor,
+            onAccentColor = onAccentColor,
+            severity = syncDiagnostic?.severity
         )
         return
     }
@@ -394,6 +465,8 @@ private fun ArtistRow(
 private fun SongsListTab(
     songs: List<Song>,
     selectedGenre: String?,
+    syncDiagnostic: LibrarySyncDiagnostic?,
+    isSyncing: Boolean,
     currentSongId: String?,
     isPlaying: Boolean,
     accentColor: Color,
@@ -404,22 +477,34 @@ private fun SongsListTab(
     onSongClick: (Int) -> Unit,
     onToggleStar: (Song) -> Unit,
     onClearGenre: () -> Unit,
+    onSyncClick: () -> Unit,
     contentBottomPadding: Dp
 ) {
     if (songs.isEmpty()) {
-        LibraryEmptyState(
-            title = if (selectedGenre != null) {
-                "Nenhuma música em \"$selectedGenre\""
-            } else {
-                "Nenhuma música encontrada"
-            },
-            subtitle = if (selectedGenre != null) {
-                "Limpe o filtro de gênero para ver todas as faixas."
-            } else {
-                "Sincronize sua biblioteca para ouvir suas faixas."
-            },
-            contentBottomPadding = contentBottomPadding
-        )
+        if (selectedGenre != null) {
+            LibraryEmptyState(
+                title = "Nenhuma música em \"$selectedGenre\"",
+                subtitle = "Limpe o filtro de gênero para ver todas as faixas.",
+                contentBottomPadding = contentBottomPadding,
+                actionLabel = "Limpar filtro",
+                onActionClick = onClearGenre,
+                accentColor = accentColor,
+                onAccentColor = onAccentColor
+            )
+        } else {
+            LibraryEmptyState(
+                title = syncDiagnostic?.title ?: "Nenhuma música encontrada",
+                subtitle = syncDiagnostic?.message
+                    ?: "Sincronize sua biblioteca para ouvir suas faixas.",
+                contentBottomPadding = contentBottomPadding,
+                actionLabel = "Atualizar",
+                onActionClick = onSyncClick,
+                actionEnabled = !isSyncing,
+                accentColor = accentColor,
+                onAccentColor = onAccentColor,
+                severity = syncDiagnostic?.severity
+            )
+        }
         return
     }
 
@@ -567,15 +652,27 @@ private fun SongsListTab(
 @Composable
 private fun PlaylistsListTab(
     playlists: List<Playlist>,
+    syncDiagnostic: LibrarySyncDiagnostic?,
+    isSyncing: Boolean,
+    accentColor: Color,
+    onAccentColor: Color,
     coverArtUrlProvider: (String?) -> String?,
     onPlaylistClick: (String) -> Unit,
+    onSyncClick: () -> Unit,
     contentBottomPadding: Dp
 ) {
     if (playlists.isEmpty()) {
         LibraryEmptyState(
-            title = "Nenhuma playlist encontrada",
-            subtitle = "Suas playlists do Navidrome aparecerão aqui.",
-            contentBottomPadding = contentBottomPadding
+            title = syncDiagnostic?.title ?: "Nenhuma playlist encontrada",
+            subtitle = syncDiagnostic?.message
+                ?: "Suas playlists do Navidrome aparecerão aqui.",
+            contentBottomPadding = contentBottomPadding,
+            actionLabel = "Atualizar",
+            onActionClick = onSyncClick,
+            actionEnabled = !isSyncing,
+            accentColor = accentColor,
+            onAccentColor = onAccentColor,
+            severity = syncDiagnostic?.severity
         )
         return
     }
@@ -679,14 +776,26 @@ private fun PlaylistRow(
 @Composable
 private fun GenresListTab(
     genres: List<Genre>,
+    syncDiagnostic: LibrarySyncDiagnostic?,
+    isSyncing: Boolean,
+    accentColor: Color,
+    onAccentColor: Color,
     onGenreClick: (String) -> Unit,
+    onSyncClick: () -> Unit,
     contentBottomPadding: Dp
 ) {
     if (genres.isEmpty()) {
         LibraryEmptyState(
-            title = "Nenhum gênero encontrado",
-            subtitle = "Os gêneros musicais da sua biblioteca aparecerão aqui.",
-            contentBottomPadding = contentBottomPadding
+            title = syncDiagnostic?.title ?: "Nenhum gênero encontrado",
+            subtitle = syncDiagnostic?.message
+                ?: "Os gêneros musicais da sua biblioteca aparecerão aqui.",
+            contentBottomPadding = contentBottomPadding,
+            actionLabel = "Atualizar",
+            onActionClick = onSyncClick,
+            actionEnabled = !isSyncing,
+            accentColor = accentColor,
+            onAccentColor = onAccentColor,
+            severity = syncDiagnostic?.severity
         )
         return
     }
@@ -784,11 +893,123 @@ private fun GenreRow(
 }
 
 @Composable
+private fun LibraryDiagnosticBanner(
+    diagnostic: LibrarySyncDiagnostic,
+    isSyncing: Boolean,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val borderColor = when (diagnostic.severity) {
+        LibraryDiagnosticSeverity.WARNING -> AmpColors.Warning.copy(alpha = 0.45f)
+        LibraryDiagnosticSeverity.ERROR -> AmpColors.Error.copy(alpha = 0.45f)
+        LibraryDiagnosticSeverity.INFO -> AmpColors.Hairline
+    }
+    val iconVector = when (diagnostic.severity) {
+        LibraryDiagnosticSeverity.WARNING -> Icons.Rounded.WarningAmber
+        LibraryDiagnosticSeverity.ERROR -> Icons.Rounded.ErrorOutline
+        LibraryDiagnosticSeverity.INFO -> Icons.Rounded.Info
+    }
+    val iconTint = when (diagnostic.severity) {
+        LibraryDiagnosticSeverity.WARNING -> AmpColors.Warning
+        LibraryDiagnosticSeverity.ERROR -> AmpColors.Error
+        LibraryDiagnosticSeverity.INFO -> AmpColors.TextSecondary
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Xs)
+            .clip(AmpRadii.MediumShape)
+            .background(AmpColors.Surface1)
+            .border(1.dp, borderColor, AmpRadii.MediumShape)
+            .padding(
+                start = AmpSpacing.Md,
+                end = AmpSpacing.Md,
+                top = AmpSpacing.Sm,
+                bottom = AmpSpacing.Xxs
+            )
+            .testTag("library_diagnostic_banner"),
+        verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xxs)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
+        ) {
+            Icon(
+                imageVector = iconVector,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = diagnostic.title,
+                style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
+                color = AmpColors.TextPrimary
+            )
+        }
+        Text(
+            text = diagnostic.message,
+            style = AmpTextStyles.Footnote,
+            color = AmpColors.TextSecondary
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(
+                onClick = onRetry,
+                enabled = !isSyncing,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                    .testTag("library_diagnostic_retry_button")
+            ) {
+                Text(
+                    text = "Atualizar",
+                    style = AmpTextStyles.Subhead,
+                    color = AmpColors.DefaultAccentLight
+                )
+            }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                    .testTag("library_diagnostic_dismiss_button")
+            ) {
+                Text(
+                    text = "Dispensar",
+                    style = AmpTextStyles.Subhead,
+                    color = AmpColors.TextSecondary
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun LibraryEmptyState(
     title: String,
     subtitle: String,
-    contentBottomPadding: Dp
+    contentBottomPadding: Dp,
+    actionLabel: String? = null,
+    onActionClick: (() -> Unit)? = null,
+    actionEnabled: Boolean = true,
+    accentColor: Color = AmpColors.DefaultAccent,
+    onAccentColor: Color = AmpColors.TextPrimary,
+    severity: LibraryDiagnosticSeverity? = null
 ) {
+    val iconVector = when (severity) {
+        LibraryDiagnosticSeverity.WARNING -> Icons.Rounded.WarningAmber
+        LibraryDiagnosticSeverity.ERROR -> Icons.Rounded.ErrorOutline
+        LibraryDiagnosticSeverity.INFO -> Icons.Rounded.Info
+        null -> Icons.Rounded.LibraryMusic
+    }
+    val iconTint = when (severity) {
+        LibraryDiagnosticSeverity.WARNING -> AmpColors.Warning
+        LibraryDiagnosticSeverity.ERROR -> AmpColors.Error
+        LibraryDiagnosticSeverity.INFO -> AmpColors.TextSecondary
+        null -> AmpColors.TextTertiary
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -802,22 +1023,44 @@ private fun LibraryEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
-            imageVector = Icons.Rounded.LibraryMusic,
+            imageVector = iconVector,
             contentDescription = null,
-            tint = AmpColors.TextTertiary,
+            tint = iconTint,
             modifier = Modifier.size(52.dp)
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Md))
         Text(
             text = title,
             style = AmpTextStyles.Title3,
-            color = AmpColors.TextPrimary
+            color = AmpColors.TextPrimary,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Xs))
         Text(
             text = subtitle,
             style = AmpTextStyles.Subhead,
-            color = AmpColors.TextSecondary
+            color = AmpColors.TextSecondary,
+            textAlign = TextAlign.Center
         )
+        if (actionLabel != null && onActionClick != null) {
+            Spacer(modifier = Modifier.height(AmpSpacing.Lg))
+            Button(
+                onClick = onActionClick,
+                enabled = actionEnabled,
+                shape = AmpRadii.MediumShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accentColor,
+                    contentColor = onAccentColor
+                ),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                    .testTag("library_empty_action_button")
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = AmpTextStyles.Headline
+                )
+            }
+        }
     }
 }
