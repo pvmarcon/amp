@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -24,31 +26,51 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -62,6 +84,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.Artist
+import com.pvmarcon.amp.domain.model.DownloadStatus
 import com.pvmarcon.amp.domain.model.Genre
 import com.pvmarcon.amp.domain.model.LibraryDiagnosticSeverity
 import com.pvmarcon.amp.domain.model.LibrarySyncDiagnostic
@@ -78,6 +101,7 @@ import com.pvmarcon.amp.ui.theme.AmpTextStyles
 import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
 import com.pvmarcon.amp.ui.theme.tabular
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     onAlbumClick: (String) -> Unit,
@@ -89,6 +113,14 @@ fun LibraryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalDynamicAlbumColors.current
+
+    var selectedSongForSheet by remember { mutableStateOf<Song?>(null) }
+    var songForPlaylistPicker by remember { mutableStateOf<Song?>(null) }
+
+    var showCreatePlaylistDialog by remember { mutableStateOf(false) }
+    var selectedPlaylistForSheet by remember { mutableStateOf<Playlist?>(null) }
+    var playlistToRename by remember { mutableStateOf<Playlist?>(null) }
+    var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
 
     Column(
         modifier = Modifier
@@ -159,6 +191,8 @@ fun LibraryScreen(
             LibraryTab.ALBUMS -> uiState.albums.isNotEmpty()
             LibraryTab.ARTISTS -> uiState.artists.isNotEmpty()
             LibraryTab.SONGS -> uiState.displayedSongs.isNotEmpty()
+            LibraryTab.FAVORITES -> uiState.favorites.isNotEmpty()
+            LibraryTab.DOWNLOADED -> uiState.downloadedSongs.isNotEmpty()
             LibraryTab.PLAYLISTS -> uiState.playlists.isNotEmpty()
             LibraryTab.GENRES -> uiState.genres.isNotEmpty()
         }
@@ -211,8 +245,67 @@ fun LibraryScreen(
                 onShuffleAll = { viewModel.playAllSongs(shuffled = true) },
                 onSongClick = viewModel::playSongAt,
                 onToggleStar = viewModel::toggleStar,
+                onSwipePlayNext = viewModel::playNext,
+                onSwipeAddToQueue = viewModel::addToQueue,
+                onMoreClick = { selectedSongForSheet = it },
                 onClearGenre = viewModel::clearGenreFilter,
                 onSyncClick = viewModel::syncLibrary,
+                emptyTitle = "Nenhuma música encontrada",
+                emptySubtitle = "Sincronize sua biblioteca para ouvir suas faixas.",
+                listTestTag = "library_songs_list",
+                rowTestTagPrefix = "library_song",
+                contentBottomPadding = contentBottomPadding
+            )
+
+            LibraryTab.FAVORITES -> SongsListTab(
+                songs = uiState.favorites,
+                selectedGenre = null,
+                syncDiagnostic = null,
+                isSyncing = uiState.isSyncing,
+                currentSongId = uiState.currentSongId,
+                isPlaying = uiState.isPlaying,
+                accentColor = palette.accent,
+                onAccentColor = palette.onAccent,
+                coverArtUrlProvider = viewModel::coverArtUrl,
+                onPlayAll = { viewModel.playSongList(uiState.favorites, shuffled = false) },
+                onShuffleAll = { viewModel.playSongList(uiState.favorites, shuffled = true) },
+                onSongClick = { index -> viewModel.playSongList(uiState.favorites, startIndex = index) },
+                onToggleStar = viewModel::toggleStar,
+                onSwipePlayNext = viewModel::playNext,
+                onSwipeAddToQueue = viewModel::addToQueue,
+                onMoreClick = { selectedSongForSheet = it },
+                onClearGenre = {},
+                onSyncClick = null,
+                emptyTitle = "Nenhum favorito ainda",
+                emptySubtitle = "Toque no coração em qualquer faixa para salvar nos favoritos.",
+                listTestTag = "library_favorites_list",
+                rowTestTagPrefix = "library_favorite",
+                contentBottomPadding = contentBottomPadding
+            )
+
+            LibraryTab.DOWNLOADED -> SongsListTab(
+                songs = uiState.downloadedSongs,
+                selectedGenre = null,
+                syncDiagnostic = null,
+                isSyncing = uiState.isSyncing,
+                currentSongId = uiState.currentSongId,
+                isPlaying = uiState.isPlaying,
+                accentColor = palette.accent,
+                onAccentColor = palette.onAccent,
+                coverArtUrlProvider = viewModel::coverArtUrl,
+                onPlayAll = { viewModel.playSongList(uiState.downloadedSongs, shuffled = false) },
+                onShuffleAll = { viewModel.playSongList(uiState.downloadedSongs, shuffled = true) },
+                onSongClick = { index -> viewModel.playSongList(uiState.downloadedSongs, startIndex = index) },
+                onToggleStar = viewModel::toggleStar,
+                onSwipePlayNext = viewModel::playNext,
+                onSwipeAddToQueue = viewModel::addToQueue,
+                onMoreClick = { selectedSongForSheet = it },
+                onClearGenre = {},
+                onSyncClick = null,
+                emptyTitle = "Nenhuma faixa baixada",
+                emptySubtitle = "Baixe faixas, álbuns ou playlists para ouvir sem internet.",
+                listTestTag = "library_downloaded_list",
+                rowTestTagPrefix = "library_downloaded",
                 contentBottomPadding = contentBottomPadding
             )
 
@@ -224,6 +317,8 @@ fun LibraryScreen(
                 onAccentColor = palette.onAccent,
                 coverArtUrlProvider = viewModel::coverArtUrl,
                 onPlaylistClick = onPlaylistClick,
+                onCreatePlaylistClick = { showCreatePlaylistDialog = true },
+                onPlaylistMoreClick = { selectedPlaylistForSheet = it },
                 onSyncClick = viewModel::syncLibrary,
                 contentBottomPadding = contentBottomPadding
             )
@@ -240,6 +335,518 @@ fun LibraryScreen(
             )
         }
     }
+
+    // Song actions bottom sheet
+    selectedSongForSheet?.let { song ->
+        SongActionsBottomSheet(
+            song = song,
+            coverArtUrl = viewModel.coverArtUrl(song.coverArtId),
+            onDismiss = { selectedSongForSheet = null },
+            onPlayNext = {
+                viewModel.playNext(song)
+                selectedSongForSheet = null
+            },
+            onAddToQueue = {
+                viewModel.addToQueue(song)
+                selectedSongForSheet = null
+            },
+            onStartInstantMix = {
+                viewModel.startInstantMix(song)
+                selectedSongForSheet = null
+            },
+            onAddToPlaylist = {
+                selectedSongForSheet = null
+                songForPlaylistPicker = song
+            },
+            onToggleDownload = {
+                val isOfflineOrPending = song.downloadStatus == DownloadStatus.DOWNLOADED ||
+                    song.downloadStatus == DownloadStatus.DOWNLOADING ||
+                    song.downloadStatus == DownloadStatus.QUEUED
+                if (isOfflineOrPending) {
+                    viewModel.removeDownload(song)
+                } else {
+                    viewModel.downloadSong(song)
+                }
+                selectedSongForSheet = null
+            }
+        )
+    }
+
+    // Playlist picker modal sheet for "Adicionar à playlist"
+    songForPlaylistPicker?.let { song ->
+        val editablePlaylists = remember(uiState.playlists) {
+            uiState.playlists.filter { !it.isSmart }
+        }
+        PlaylistPickerBottomSheet(
+            song = song,
+            playlists = editablePlaylists,
+            coverArtUrlProvider = viewModel::coverArtUrl,
+            onDismiss = { songForPlaylistPicker = null },
+            onSelectPlaylist = { playlist ->
+                viewModel.addSongToPlaylist(playlist.id, song.id)
+                songForPlaylistPicker = null
+            },
+            onCreatePlaylist = {
+                songForPlaylistPicker = null
+                showCreatePlaylistDialog = true
+            }
+        )
+    }
+
+    // Create playlist dialog
+    if (showCreatePlaylistDialog) {
+        PlaylistNameDialog(
+            title = "Nova playlist",
+            initialName = "",
+            confirmLabel = "Criar",
+            inputTestTag = "library_create_playlist_input",
+            confirmTestTag = "library_create_playlist_confirm",
+            onDismiss = { showCreatePlaylistDialog = false },
+            onConfirm = { name ->
+                viewModel.createPlaylist(name)
+                showCreatePlaylistDialog = false
+            }
+        )
+    }
+
+    // Playlist options sheet (Renomear / Excluir)
+    selectedPlaylistForSheet?.let { playlist ->
+        ModalBottomSheet(
+            onDismissRequest = { selectedPlaylistForSheet = null },
+            containerColor = AmpColors.Surface1,
+            contentColor = AmpColors.TextPrimary,
+            shape = RoundedCornerShape(topStart = AmpRadii.Large, topEnd = AmpRadii.Large)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = AmpSpacing.Md)
+            ) {
+                Text(
+                    text = playlist.name,
+                    style = AmpTextStyles.Headline,
+                    color = AmpColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Xs)
+                )
+                HorizontalDivider(color = AmpColors.Hairline)
+
+                SheetActionRow(
+                    icon = Icons.Rounded.Edit,
+                    label = "Renomear",
+                    onClick = {
+                        selectedPlaylistForSheet = null
+                        playlistToRename = playlist
+                    },
+                    testTag = "library_playlist_action_rename"
+                )
+                SheetActionRow(
+                    icon = Icons.Rounded.DeleteOutline,
+                    label = "Excluir",
+                    tint = AmpColors.Error,
+                    onClick = {
+                        selectedPlaylistForSheet = null
+                        playlistToDelete = playlist
+                    },
+                    testTag = "library_playlist_action_delete"
+                )
+            }
+        }
+    }
+
+    // Rename playlist dialog
+    playlistToRename?.let { playlist ->
+        PlaylistNameDialog(
+            title = "Renomear playlist",
+            initialName = playlist.name,
+            confirmLabel = "Salvar",
+            inputTestTag = "library_rename_playlist_input",
+            confirmTestTag = "library_rename_playlist_confirm",
+            onDismiss = { playlistToRename = null },
+            onConfirm = { newName ->
+                viewModel.renamePlaylist(playlist.id, newName)
+                playlistToRename = null
+            }
+        )
+    }
+
+    // Delete playlist confirmation dialog
+    playlistToDelete?.let { playlist ->
+        AlertDialog(
+            onDismissRequest = { playlistToDelete = null },
+            containerColor = AmpColors.Surface1,
+            titleContentColor = AmpColors.TextPrimary,
+            textContentColor = AmpColors.TextSecondary,
+            title = {
+                Text(text = "Excluir playlist", style = AmpTextStyles.Headline)
+            },
+            text = {
+                Text(
+                    text = "Tem certeza de que deseja excluir \"${playlist.name}\"? Essa ação não pode ser desfeita.",
+                    style = AmpTextStyles.Subhead
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deletePlaylist(playlist.id)
+                        playlistToDelete = null
+                    },
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                        .testTag("library_delete_playlist_confirm")
+                ) {
+                    Text(
+                        text = "Excluir",
+                        style = AmpTextStyles.Headline,
+                        color = AmpColors.Error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { playlistToDelete = null },
+                    modifier = Modifier.defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                ) {
+                    Text(
+                        text = "Cancelar",
+                        style = AmpTextStyles.Subhead,
+                        color = AmpColors.TextSecondary
+                    )
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SongActionsBottomSheet(
+    song: Song,
+    coverArtUrl: String?,
+    onDismiss: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onStartInstantMix: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onToggleDownload: () -> Unit
+) {
+    val isOfflineOrPending = song.downloadStatus == DownloadStatus.DOWNLOADED ||
+        song.downloadStatus == DownloadStatus.DOWNLOADING ||
+        song.downloadStatus == DownloadStatus.QUEUED
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = AmpColors.Surface1,
+        contentColor = AmpColors.TextPrimary,
+        shape = RoundedCornerShape(topStart = AmpRadii.Large, topEnd = AmpRadii.Large)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = AmpSpacing.Md)
+                .testTag("library_song_actions_sheet")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
+            ) {
+                ArtworkImage(
+                    coverArtId = song.coverArtId,
+                    coverArtUrl = coverArtUrl,
+                    contentDescription = null,
+                    cornerRadius = AmpRadii.Small,
+                    modifier = Modifier.size(44.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = song.title,
+                        style = AmpTextStyles.Headline,
+                        color = AmpColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = song.artist,
+                        style = AmpTextStyles.Footnote,
+                        color = AmpColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            HorizontalDivider(color = AmpColors.Hairline)
+
+            SheetActionRow(
+                icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                label = "Tocar a seguir",
+                onClick = onPlayNext,
+                testTag = "library_song_action_play_next"
+            )
+            SheetActionRow(
+                icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                label = "Adicionar à fila",
+                onClick = onAddToQueue,
+                testTag = "library_song_action_add_queue"
+            )
+            SheetActionRow(
+                icon = Icons.Rounded.AutoAwesome,
+                label = "Criar estação",
+                onClick = onStartInstantMix,
+                testTag = "library_song_action_instant_mix"
+            )
+            SheetActionRow(
+                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                label = "Adicionar à playlist",
+                onClick = onAddToPlaylist,
+                testTag = "library_song_action_add_playlist"
+            )
+            SheetActionRow(
+                icon = if (isOfflineOrPending) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                label = if (isOfflineOrPending) "Remover download" else "Baixar faixa",
+                tint = if (isOfflineOrPending) AmpColors.Error else AmpColors.TextPrimary,
+                onClick = onToggleDownload,
+                testTag = "library_song_action_download"
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlaylistPickerBottomSheet(
+    song: Song,
+    playlists: List<Playlist>,
+    coverArtUrlProvider: (String?) -> String?,
+    onDismiss: () -> Unit,
+    onSelectPlaylist: (Playlist) -> Unit,
+    onCreatePlaylist: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = AmpColors.Surface1,
+        contentColor = AmpColors.TextPrimary,
+        shape = RoundedCornerShape(topStart = AmpRadii.Large, topEnd = AmpRadii.Large)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = AmpSpacing.Md)
+                .testTag("library_playlist_picker_sheet")
+        ) {
+            Text(
+                text = "Adicionar à playlist",
+                style = AmpTextStyles.Headline,
+                color = AmpColors.TextPrimary,
+                modifier = Modifier.padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Xs)
+            )
+            Text(
+                text = song.title,
+                style = AmpTextStyles.Footnote,
+                color = AmpColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = AmpSpacing.Lg, vertical = 2.dp)
+            )
+            Spacer(modifier = Modifier.height(AmpSpacing.Xs))
+            HorizontalDivider(color = AmpColors.Hairline)
+
+            if (playlists.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(AmpSpacing.Lg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
+                ) {
+                    Text(
+                        text = "Nenhuma playlist editável disponível.",
+                        style = AmpTextStyles.Subhead,
+                        color = AmpColors.TextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick = onCreatePlaylist,
+                        shape = AmpRadii.MediumShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AmpColors.Surface2,
+                            contentColor = AmpColors.TextPrimary
+                        ),
+                        modifier = Modifier.defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = "Nova playlist", style = AmpTextStyles.Headline)
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = AmpSpacing.Xs)
+                ) {
+                    items(
+                        items = playlists,
+                        key = { it.id },
+                        contentType = { "playlist_picker_row" }
+                    ) { playlist ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                                .clickable(role = Role.Button) { onSelectPlaylist(playlist) }
+                                .padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Xs)
+                                .testTag("library_playlist_picker_${playlist.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
+                        ) {
+                            ArtworkImage(
+                                coverArtId = playlist.coverArtId,
+                                coverArtUrl = coverArtUrlProvider(playlist.coverArtId),
+                                contentDescription = null,
+                                cornerRadius = AmpRadii.Small,
+                                modifier = Modifier.size(40.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = playlist.name,
+                                    style = AmpTextStyles.Body,
+                                    color = AmpColors.TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (playlist.songCount == 1) "1 faixa" else "${playlist.songCount} faixas",
+                                    style = AmpTextStyles.Footnote.tabular(),
+                                    color = AmpColors.TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetActionRow(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    testTag: String,
+    tint: Color = AmpColors.TextPrimary
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Sm)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Md)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            text = label,
+            style = AmpTextStyles.Body,
+            color = tint
+        )
+    }
+}
+
+@Composable
+private fun PlaylistNameDialog(
+    title: String,
+    initialName: String,
+    confirmLabel: String,
+    inputTestTag: String,
+    confirmTestTag: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = AmpColors.TextPrimary,
+        unfocusedTextColor = AmpColors.TextPrimary,
+        focusedContainerColor = AmpColors.Canvas.copy(alpha = 0.4f),
+        unfocusedContainerColor = AmpColors.Canvas.copy(alpha = 0.4f),
+        cursorColor = AmpColors.TextPrimary,
+        focusedBorderColor = AmpColors.TextSecondary,
+        unfocusedBorderColor = AmpColors.Hairline,
+        focusedPlaceholderColor = AmpColors.TextTertiary,
+        unfocusedPlaceholderColor = AmpColors.TextTertiary
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AmpColors.Surface1,
+        titleContentColor = AmpColors.TextPrimary,
+        textContentColor = AmpColors.TextPrimary,
+        title = {
+            Text(text = title, style = AmpTextStyles.Headline)
+        },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                textStyle = AmpTextStyles.Body,
+                placeholder = {
+                    Text(text = "Nome da playlist", style = AmpTextStyles.Body)
+                },
+                shape = AmpRadii.SmallShape,
+                colors = fieldColors,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(inputTestTag)
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(name) },
+                enabled = name.isNotBlank(),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                    .testTag(confirmTestTag)
+            ) {
+                Text(
+                    text = confirmLabel,
+                    style = AmpTextStyles.Headline,
+                    color = if (name.isNotBlank()) AmpColors.TextPrimary else AmpColors.TextTertiary
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+            ) {
+                Text(
+                    text = "Cancelar",
+                    style = AmpTextStyles.Subhead,
+                    color = AmpColors.TextSecondary
+                )
+            }
+        }
+    )
 }
 
 @Composable
@@ -476,8 +1083,15 @@ private fun SongsListTab(
     onShuffleAll: () -> Unit,
     onSongClick: (Int) -> Unit,
     onToggleStar: (Song) -> Unit,
+    onSwipePlayNext: (Song) -> Unit,
+    onSwipeAddToQueue: (Song) -> Unit,
+    onMoreClick: (Song) -> Unit,
     onClearGenre: () -> Unit,
-    onSyncClick: () -> Unit,
+    onSyncClick: (() -> Unit)?,
+    emptyTitle: String,
+    emptySubtitle: String,
+    listTestTag: String,
+    rowTestTagPrefix: String,
     contentBottomPadding: Dp
 ) {
     if (songs.isEmpty()) {
@@ -493,11 +1107,10 @@ private fun SongsListTab(
             )
         } else {
             LibraryEmptyState(
-                title = syncDiagnostic?.title ?: "Nenhuma música encontrada",
-                subtitle = syncDiagnostic?.message
-                    ?: "Sincronize sua biblioteca para ouvir suas faixas.",
+                title = syncDiagnostic?.title ?: emptyTitle,
+                subtitle = syncDiagnostic?.message ?: emptySubtitle,
                 contentBottomPadding = contentBottomPadding,
-                actionLabel = "Atualizar",
+                actionLabel = if (onSyncClick != null) "Atualizar" else null,
                 onActionClick = onSyncClick,
                 actionEnabled = !isSyncing,
                 accentColor = accentColor,
@@ -511,7 +1124,7 @@ private fun SongsListTab(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .testTag("library_songs_list"),
+            .testTag(listTestTag),
         contentPadding = PaddingValues(
             top = AmpSpacing.Xs,
             bottom = contentBottomPadding + AmpSpacing.Xl
@@ -639,7 +1252,10 @@ private fun SongsListTab(
                 coverArtUrl = coverArtUrlProvider(song.coverArtId),
                 accentColor = accentColor,
                 onToggleStar = { onToggleStar(song) },
-                testTagPrefix = "library_song"
+                onMoreClick = { onMoreClick(song) },
+                onSwipePlayNext = { onSwipePlayNext(song) },
+                onSwipeAddToQueue = { onSwipeAddToQueue(song) },
+                testTagPrefix = rowTestTagPrefix
             )
             HorizontalDivider(
                 modifier = Modifier.padding(start = 72.dp, end = AmpSpacing.Md),
@@ -658,22 +1274,31 @@ private fun PlaylistsListTab(
     onAccentColor: Color,
     coverArtUrlProvider: (String?) -> String?,
     onPlaylistClick: (String) -> Unit,
+    onCreatePlaylistClick: () -> Unit,
+    onPlaylistMoreClick: (Playlist) -> Unit,
     onSyncClick: () -> Unit,
     contentBottomPadding: Dp
 ) {
     if (playlists.isEmpty()) {
-        LibraryEmptyState(
-            title = syncDiagnostic?.title ?: "Nenhuma playlist encontrada",
-            subtitle = syncDiagnostic?.message
-                ?: "Suas playlists do Navidrome aparecerão aqui.",
-            contentBottomPadding = contentBottomPadding,
-            actionLabel = "Atualizar",
-            onActionClick = onSyncClick,
-            actionEnabled = !isSyncing,
-            accentColor = accentColor,
-            onAccentColor = onAccentColor,
-            severity = syncDiagnostic?.severity
-        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            CreatePlaylistHeaderButton(
+                onClick = onCreatePlaylistClick,
+                accentColor = accentColor,
+                onAccentColor = onAccentColor
+            )
+            LibraryEmptyState(
+                title = syncDiagnostic?.title ?: "Nenhuma playlist encontrada",
+                subtitle = syncDiagnostic?.message
+                    ?: "Crie uma nova playlist ou sincronize suas playlists do servidor.",
+                contentBottomPadding = contentBottomPadding,
+                actionLabel = "Atualizar",
+                onActionClick = onSyncClick,
+                actionEnabled = !isSyncing,
+                accentColor = accentColor,
+                onAccentColor = onAccentColor,
+                severity = syncDiagnostic?.severity
+            )
+        }
         return
     }
 
@@ -686,6 +1311,17 @@ private fun PlaylistsListTab(
             bottom = contentBottomPadding + AmpSpacing.Xl
         )
     ) {
+        item(
+            key = "playlists_create_button",
+            contentType = "create_playlist_header"
+        ) {
+            CreatePlaylistHeaderButton(
+                onClick = onCreatePlaylistClick,
+                accentColor = accentColor,
+                onAccentColor = onAccentColor
+            )
+        }
+
         items(
             items = playlists,
             key = { it.id },
@@ -694,7 +1330,12 @@ private fun PlaylistsListTab(
             PlaylistRow(
                 playlist = playlist,
                 coverArtUrl = coverArtUrlProvider(playlist.coverArtId),
-                onClick = { onPlaylistClick(playlist.id) }
+                onClick = { onPlaylistClick(playlist.id) },
+                onMoreClick = if (!playlist.isSmart) {
+                    { onPlaylistMoreClick(playlist) }
+                } else {
+                    null
+                }
             )
             HorizontalDivider(
                 modifier = Modifier.padding(start = 80.dp, end = AmpSpacing.Md),
@@ -705,10 +1346,40 @@ private fun PlaylistsListTab(
 }
 
 @Composable
+private fun CreatePlaylistHeaderButton(
+    onClick: () -> Unit,
+    accentColor: Color,
+    onAccentColor: Color
+) {
+    Button(
+        onClick = onClick,
+        shape = AmpRadii.MediumShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = accentColor,
+            contentColor = onAccentColor
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Xs)
+            .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+            .testTag("library_create_playlist_button")
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(text = "Nova playlist", style = AmpTextStyles.Headline)
+    }
+}
+
+@Composable
 private fun PlaylistRow(
     playlist: Playlist,
     coverArtUrl: String?,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onMoreClick: (() -> Unit)?
 ) {
     val tracksLabel = if (playlist.songCount == 1) {
         "1 faixa"
@@ -731,7 +1402,12 @@ private fun PlaylistRow(
                 onClickLabel = "Abrir playlist ${playlist.name}",
                 onClick = onClick
             )
-            .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Xs)
+            .padding(
+                start = AmpSpacing.Md,
+                end = if (onMoreClick != null) AmpSpacing.Xs else AmpSpacing.Md,
+                top = AmpSpacing.Xs,
+                bottom = AmpSpacing.Xs
+            )
             .testTag("library_playlist_${playlist.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
@@ -764,12 +1440,28 @@ private fun PlaylistRow(
             )
         }
 
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = AmpColors.TextTertiary,
-            modifier = Modifier.size(20.dp)
-        )
+        if (onMoreClick != null) {
+            IconButton(
+                onClick = onMoreClick,
+                modifier = Modifier
+                    .size(AmpSpacing.TouchTargetMin)
+                    .testTag("library_playlist_${playlist.id}_more")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "Mais ações para ${playlist.name}",
+                    tint = AmpColors.TextSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        } else {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = AmpColors.TextTertiary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 

@@ -8,25 +8,34 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -98,6 +107,7 @@ fun AudioQualityBadge(
  * Reusable track row for Album detail, Playlists, Songs library, Search, and Queue.
  * Meets >= 56dp row height, >= 48dp icon targets, tabular numerals, and redundant playing indicator.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackRow(
     song: Song,
@@ -113,7 +123,152 @@ fun TrackRow(
     accentColor: Color = LocalDynamicAlbumColors.current.accent,
     onToggleStar: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null,
+    onSwipePlayNext: (() -> Unit)? = null,
+    onSwipeAddToQueue: (() -> Unit)? = null,
     testTagPrefix: String = "track_row"
+) {
+    if (onSwipePlayNext == null && onSwipeAddToQueue == null) {
+        TrackRowContent(
+            song = song,
+            onClick = onClick,
+            modifier = modifier,
+            isCurrentTrack = isCurrentTrack,
+            isPlaying = isPlaying,
+            showArtwork = showArtwork,
+            showTrackNumber = showTrackNumber,
+            showSubtitle = showSubtitle,
+            showQualityBadge = showQualityBadge,
+            coverArtUrl = coverArtUrl,
+            accentColor = accentColor,
+            onToggleStar = onToggleStar,
+            onMoreClick = onMoreClick,
+            testTagPrefix = testTagPrefix
+        )
+        return
+    }
+
+    val haptic = LocalHapticFeedback.current
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    if (onSwipePlayNext != null) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSwipePlayNext()
+                    }
+                    false
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    if (onSwipeAddToQueue != null) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSwipeAddToQueue()
+                    }
+                    false
+                }
+                SwipeToDismissBoxValue.Settled -> false
+            }
+        }
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier,
+        enableDismissFromStartToEnd = onSwipePlayNext != null,
+        enableDismissFromEndToStart = onSwipeAddToQueue != null,
+        backgroundContent = {
+            val direction = dismissState.dismissDirection
+            val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
+            val isEndToStart = direction == SwipeToDismissBoxValue.EndToStart
+            val bgColor = when {
+                isStartToEnd -> accentColor.copy(alpha = 0.22f)
+                isEndToStart -> AmpColors.Surface2
+                else -> Color.Transparent
+            }
+            val alignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(bgColor)
+                    .padding(horizontal = AmpSpacing.Lg),
+                contentAlignment = alignment
+            ) {
+                if (isStartToEnd) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                            contentDescription = "Tocar a seguir",
+                            tint = accentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = "Tocar a seguir",
+                            style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
+                            color = AmpColors.TextPrimary
+                        )
+                    }
+                } else if (isEndToStart) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
+                    ) {
+                        Text(
+                            text = "Adicionar à fila",
+                            style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
+                            color = AmpColors.TextPrimary
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                            contentDescription = "Adicionar à fila",
+                            tint = AmpColors.TextPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        },
+        content = {
+            Box(modifier = Modifier.background(AmpColors.Canvas)) {
+                TrackRowContent(
+                    song = song,
+                    onClick = onClick,
+                    modifier = Modifier,
+                    isCurrentTrack = isCurrentTrack,
+                    isPlaying = isPlaying,
+                    showArtwork = showArtwork,
+                    showTrackNumber = showTrackNumber,
+                    showSubtitle = showSubtitle,
+                    showQualityBadge = showQualityBadge,
+                    coverArtUrl = coverArtUrl,
+                    accentColor = accentColor,
+                    onToggleStar = onToggleStar,
+                    onMoreClick = onMoreClick,
+                    testTagPrefix = testTagPrefix
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun TrackRowContent(
+    song: Song,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    isCurrentTrack: Boolean,
+    isPlaying: Boolean,
+    showArtwork: Boolean,
+    showTrackNumber: Boolean,
+    showSubtitle: Boolean,
+    showQualityBadge: Boolean,
+    coverArtUrl: String?,
+    accentColor: Color,
+    onToggleStar: (() -> Unit)?,
+    onMoreClick: (() -> Unit)?,
+    testTagPrefix: String
 ) {
     val titleColor = if (isCurrentTrack) accentColor else AmpColors.TextPrimary
 

@@ -9,6 +9,7 @@ import com.pvmarcon.amp.domain.model.LibrarySyncDiagnostic
 import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.repository.LibraryRepository
+import com.pvmarcon.amp.domain.repository.OfflineRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.player.AmpPlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,6 +28,8 @@ enum class LibraryTab(
     ALBUMS("Álbuns", "albums"),
     ARTISTS("Artistas", "artists"),
     SONGS("Músicas", "songs"),
+    FAVORITES("Favoritos", "favorites"),
+    DOWNLOADED("Baixados", "downloaded"),
     PLAYLISTS("Playlists", "playlists"),
     GENRES("Gêneros", "genres")
 }
@@ -37,6 +40,8 @@ data class LibraryUiState(
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
     val songs: List<Song> = emptyList(),
+    val favorites: List<Song> = emptyList(),
+    val downloadedSongs: List<Song> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
     val genres: List<Genre> = emptyList(),
     val currentSongId: String? = null,
@@ -60,7 +65,9 @@ private data class LibraryCatalogSnapshot(
     val genres: List<Genre> = emptyList()
 )
 
-private data class LibrarySyncSnapshot(
+private data class LibraryExtraSnapshot(
+    val favorites: List<Song> = emptyList(),
+    val downloadedSongs: List<Song> = emptyList(),
     val isSyncing: Boolean = false,
     val diagnostic: LibrarySyncDiagnostic? = null
 )
@@ -68,6 +75,7 @@ private data class LibrarySyncSnapshot(
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
+    private val offlineRepository: OfflineRepository,
     private val serverRepository: ServerRepository,
     private val playerController: AmpPlayerController
 ) : ViewModel() {
@@ -92,11 +100,15 @@ class LibraryViewModel @Inject constructor(
         )
     }
 
-    private val syncFlow = combine(
+    private val extraFlow = combine(
+        libraryRepository.observeFavorites(),
+        offlineRepository.observeDownloadedSongs(),
         isSyncing,
         libraryRepository.observeSyncDiagnostic()
-    ) { syncing, diagnostic ->
-        LibrarySyncSnapshot(
+    ) { favorites, downloadedSongs, syncing, diagnostic ->
+        LibraryExtraSnapshot(
+            favorites = favorites,
+            downloadedSongs = downloadedSongs,
             isSyncing = syncing,
             diagnostic = diagnostic
         )
@@ -107,20 +119,22 @@ class LibraryViewModel @Inject constructor(
         selectedGenre,
         catalogFlow,
         playerController.playbackState,
-        syncFlow
-    ) { tab, genre, catalog, playback, sync ->
+        extraFlow
+    ) { tab, genre, catalog, playback, extra ->
         LibraryUiState(
             selectedTab = tab,
             selectedGenre = genre,
             albums = catalog.albums,
             artists = catalog.artists,
             songs = catalog.songs,
+            favorites = extra.favorites,
+            downloadedSongs = extra.downloadedSongs,
             playlists = catalog.playlists,
             genres = catalog.genres,
             currentSongId = playback.currentSong?.id,
             isPlaying = playback.isPlaying,
-            isSyncing = sync.isSyncing,
-            syncDiagnostic = sync.diagnostic
+            isSyncing = extra.isSyncing,
+            syncDiagnostic = extra.diagnostic
         )
     }.stateIn(
         scope = viewModelScope,
@@ -155,21 +169,77 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun playAllSongs(shuffled: Boolean = false) {
-        val list = uiState.value.displayedSongs
-        if (list.isEmpty()) return
-        val targetList = if (shuffled) list.shuffled() else list
-        playerController.playSongs(targetList, startIndex = 0)
+        playSongList(uiState.value.displayedSongs, startIndex = 0, shuffled = shuffled)
     }
 
     fun playSongAt(index: Int) {
-        val list = uiState.value.displayedSongs
-        if (index !in list.indices) return
-        playerController.playSongs(list, startIndex = index)
+        playSongList(uiState.value.displayedSongs, startIndex = index, shuffled = false)
+    }
+
+    fun playSongList(songs: List<Song>, startIndex: Int = 0, shuffled: Boolean = false) {
+        if (songs.isEmpty()) return
+        if (shuffled) {
+            playerController.playSongs(songs.shuffled(), startIndex = 0)
+        } else if (startIndex in songs.indices) {
+            playerController.playSongs(songs, startIndex = startIndex)
+        }
+    }
+
+    fun playNext(song: Song) {
+        playerController.playNext(song)
+    }
+
+    fun addToQueue(song: Song) {
+        playerController.addToQueue(song)
+    }
+
+    fun startInstantMix(song: Song) {
+        playerController.startInstantMix(song)
+    }
+
+    fun downloadSong(song: Song) {
+        viewModelScope.launch {
+            offlineRepository.requestDownload(listOf(song.id))
+        }
+    }
+
+    fun removeDownload(song: Song) {
+        viewModelScope.launch {
+            offlineRepository.removeDownload(listOf(song.id))
+        }
     }
 
     fun toggleStar(song: Song) {
         viewModelScope.launch {
             libraryRepository.toggleStar(song.id, song.isStarred)
+        }
+    }
+
+    fun createPlaylist(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return
+        viewModelScope.launch {
+            libraryRepository.createPlaylist(trimmed)
+        }
+    }
+
+    fun renamePlaylist(id: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isBlank()) return
+        viewModelScope.launch {
+            libraryRepository.renamePlaylist(id, trimmed)
+        }
+    }
+
+    fun deletePlaylist(id: String) {
+        viewModelScope.launch {
+            libraryRepository.deletePlaylist(id)
+        }
+    }
+
+    fun addSongToPlaylist(playlistId: String, songId: String) {
+        viewModelScope.launch {
+            libraryRepository.addSongsToPlaylist(playlistId, listOf(songId))
         }
     }
 
