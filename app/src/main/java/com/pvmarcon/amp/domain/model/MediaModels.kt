@@ -65,7 +65,8 @@ data class StreamQualitySettings(
     val offlineOnlyMode: Boolean = false,
     val downloadWifiOnly: Boolean = true,
     val streamCacheLimitMb: Int = 1024,
-    val replayGainMode: ReplayGainMode = ReplayGainMode.TRACK
+    val replayGainMode: ReplayGainMode = ReplayGainMode.TRACK,
+    val crossfadeSeconds: Int = 0
 )
 
 data class StorageStats(

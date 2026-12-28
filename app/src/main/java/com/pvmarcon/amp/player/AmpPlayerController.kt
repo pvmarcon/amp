@@ -51,6 +51,8 @@ class AmpPlayerController @Inject constructor(
 
     private val sleepTimerManager = SleepTimerManager(scope)
     private var currentReplayGainMode: ReplayGainMode = ReplayGainMode.TRACK
+    private var currentCrossfadeSeconds: Int = 0
+    private var fadeInActiveForCurrentTrack: Boolean = false
 
     private var queueState = QueueState()
     private val _playbackState = MutableStateFlow(PlaybackState())
@@ -72,7 +74,15 @@ class AmpPlayerController @Inject constructor(
         scope.launch {
             serverRepository.streamQualitySettings.collect { settings ->
                 currentReplayGainMode = settings.replayGainMode
-                applyReplayGain(queueState.currentSong)
+                currentCrossfadeSeconds = settings.crossfadeSeconds.coerceIn(
+                    CrossfadeCalculator.MIN_SECONDS,
+                    CrossfadeCalculator.MAX_SECONDS
+                )
+                applyPlaybackVolume(
+                    song = queueState.currentSong,
+                    positionMs = _playbackState.value.positionMs,
+                    durationMs = _playbackState.value.durationMs
+                )
             }
         }
         scope.launch {
@@ -103,12 +113,14 @@ class AmpPlayerController @Inject constructor(
                     val controller = mediaController
                     val durationMs = controller?.duration?.takeIf { it != C.TIME_UNSET && it > 0L }
                         ?: ((queueState.currentSong?.durationSeconds ?: 0) * 1000L)
+                    val positionMs = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
                     _playbackState.update {
                         it.copy(
                             isBuffering = false,
                             durationMs = durationMs
                         )
                     }
+                    applyPlaybackVolume(queueState.currentSong, positionMs, durationMs)
                 }
                 Player.STATE_ENDED -> {
                     realProgressJob?.cancel()
@@ -188,6 +200,7 @@ class AmpPlayerController @Inject constructor(
     fun seekTo(positionMs: Long) {
         val duration = _playbackState.value.durationMs
         val clamped = if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L)
+        fadeInActiveForCurrentTrack = false
         if (isDemoPlayback) {
             _playbackState.update { it.copy(positionMs = clamped) }
             maybeSubmitScrobble(queueState.currentSong, clamped, duration)
@@ -195,6 +208,7 @@ class AmpPlayerController @Inject constructor(
         }
         mediaController?.seekTo(clamped)
         _playbackState.update { it.copy(positionMs = clamped) }
+        applyPlaybackVolume(queueState.currentSong, clamped, duration)
         maybeSubmitScrobble(queueState.currentSong, clamped, duration)
     }
 
@@ -241,6 +255,11 @@ class AmpPlayerController @Inject constructor(
     fun cycleRepeatMode() {
         queueState = QueueManager.cycleRepeatMode(queueState)
         syncQueueToState()
+        applyPlaybackVolume(
+            song = queueState.currentSong,
+            positionMs = _playbackState.value.positionMs,
+            durationMs = _playbackState.value.durationMs
+        )
     }
 
     fun playNext(song: Song) {
@@ -338,22 +357,40 @@ class AmpPlayerController @Inject constructor(
         _playbackState.update { it.copy(isPlaying = false, isBuffering = false) }
     }
 
-    private fun applyReplayGain(song: Song?) {
+    private fun hasNextForCrossfade(): Boolean = QueueManager.nextIndex(
+        currentIndex = queueState.currentIndex,
+        size = queueState.queue.size,
+        repeatMode = queueState.repeatMode,
+        isManualSkip = false
+    ) != null
+
+    private fun applyPlaybackVolume(song: Song?, positionMs: Long, durationMs: Long) {
         val controller = mediaController ?: return
-        val linearVolume = ReplayGainCalculator.computeLinearVolume(
+        val replayGainLinear = ReplayGainCalculator.computeLinearVolume(
             info = song?.replayGain,
             mode = currentReplayGainMode
         )
-        controller.volume = linearVolume
+        val fadeFactor = CrossfadeCalculator.computeFadeFactor(
+            positionMs = positionMs,
+            durationMs = durationMs,
+            crossfadeSeconds = currentCrossfadeSeconds,
+            enableFadeIn = fadeInActiveForCurrentTrack,
+            enableFadeOut = hasNextForCrossfade()
+        )
+        controller.volume = CrossfadeCalculator.combineWithReplayGain(
+            replayGainLinear = replayGainLinear,
+            fadeFactor = fadeFactor
+        )
     }
 
-    private fun playCurrentTrack() {
+    private fun playCurrentTrack(isAutomaticTransition: Boolean = false) {
         val song = queueState.currentSong ?: return
 
         loadTrackJob?.cancel()
         demoTickerJob?.cancel()
         realProgressJob?.cancel()
 
+        fadeInActiveForCurrentTrack = isAutomaticTransition && currentCrossfadeSeconds > 0
         scrobbledSongId = song.id
         hasSubmittedScrobble = false
 
@@ -485,7 +522,7 @@ class AmpPlayerController @Inject constructor(
             .setMediaMetadata(metadata)
             .build()
 
-        applyReplayGain(song)
+        applyPlaybackVolume(song, positionMs = 0L, durationMs = fallbackDurationMs)
         controller.setMediaItem(mediaItem)
         controller.prepare()
         controller.play()
@@ -517,6 +554,7 @@ class AmpPlayerController @Inject constructor(
                             isPlaying = controller.isPlaying
                         )
                     }
+                    applyPlaybackVolume(queueState.currentSong, pos, dur)
                     maybeSubmitScrobble(queueState.currentSong, pos, dur)
                 }
                 delay(TICK_INTERVAL_MS)
@@ -551,7 +589,7 @@ class AmpPlayerController @Inject constructor(
         if (nextIdx != null) {
             queueState = QueueManager.selectIndex(queueState, nextIdx)
             syncQueueToState()
-            playCurrentTrack()
+            playCurrentTrack(isAutomaticTransition = true)
         } else {
             demoTickerJob?.cancel()
             realProgressJob?.cancel()
@@ -571,6 +609,7 @@ class AmpPlayerController @Inject constructor(
         demoTickerJob?.cancel()
         realProgressJob?.cancel()
         isDemoPlayback = false
+        fadeInActiveForCurrentTrack = false
         mediaController?.stop()
         mediaController?.clearMediaItems()
         scrobbledSongId = null

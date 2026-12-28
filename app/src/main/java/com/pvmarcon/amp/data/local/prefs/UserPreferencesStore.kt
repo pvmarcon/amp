@@ -43,6 +43,7 @@ class UserPreferencesStore @Inject constructor(
         val DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("stream_download_wifi_only")
         val STREAM_CACHE_LIMIT_MB = intPreferencesKey("stream_cache_limit_mb")
         val REPLAY_GAIN_MODE = stringPreferencesKey("stream_replay_gain_mode")
+        val CROSSFADE_SECONDS = intPreferencesKey("crossfade_seconds")
 
         val DISMISSED_UPDATE_TAG = stringPreferencesKey("dismissed_update_tag")
     }
@@ -98,7 +99,8 @@ class UserPreferencesStore @Inject constructor(
             offlineOnlyMode = prefs[Keys.OFFLINE_ONLY_MODE] ?: false,
             downloadWifiOnly = prefs[Keys.DOWNLOAD_WIFI_ONLY] ?: true,
             streamCacheLimitMb = prefs[Keys.STREAM_CACHE_LIMIT_MB] ?: 1024,
-            replayGainMode = replayGainMode
+            replayGainMode = replayGainMode,
+            crossfadeSeconds = (prefs[Keys.CROSSFADE_SECONDS] ?: 0).coerceIn(0, 10)
         )
     }
 
@@ -152,6 +154,7 @@ class UserPreferencesStore @Inject constructor(
             prefs[Keys.DOWNLOAD_WIFI_ONLY] = settings.downloadWifiOnly
             prefs[Keys.STREAM_CACHE_LIMIT_MB] = settings.streamCacheLimitMb
             prefs[Keys.REPLAY_GAIN_MODE] = settings.replayGainMode.name
+            prefs[Keys.CROSSFADE_SECONDS] = settings.crossfadeSeconds.coerceIn(0, 10)
         }
     }
 

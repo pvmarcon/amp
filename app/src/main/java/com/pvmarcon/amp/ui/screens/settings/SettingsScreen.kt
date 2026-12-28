@@ -567,6 +567,13 @@ fun SettingsScreen(
                     selectedMode = streamQuality.replayGainMode,
                     onSelect = viewModel::updateReplayGainMode
                 )
+
+                HorizontalDivider(thickness = 0.5.dp, color = AmpColors.Hairline)
+
+                CrossfadeSelectorGroup(
+                    selectedSeconds = streamQuality.crossfadeSeconds,
+                    onSelect = viewModel::setCrossfadeSeconds
+                )
             }
         }
 
@@ -904,6 +911,105 @@ private fun ReplayGainSelectorGroup(
                 onClick = { onSelect(option.mode) },
                 testTag = "settings_replaygain_${option.id}"
             )
+        }
+    }
+}
+
+@Composable
+private fun CrossfadeSelectorGroup(
+    selectedSeconds: Int,
+    onSelect: (Int) -> Unit
+) {
+    val dynamicColors = LocalDynamicAlbumColors.current
+    val offSelected = selectedSeconds <= 0
+    val timedOptions = listOf(3, 5, 8, 10)
+
+    Column(verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Crossfade entre faixas",
+                style = AmpTextStyles.Headline,
+                color = AmpColors.TextPrimary
+            )
+            Text(
+                text = "Transição suave de volume entre faixas",
+                style = AmpTextStyles.Caption1,
+                color = AmpColors.TextSecondary
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                .clip(AmpRadii.SmallShape)
+                .background(if (offSelected) AmpColors.Surface2 else AmpColors.Canvas.copy(alpha = 0.25f))
+                .border(
+                    width = 1.dp,
+                    color = if (offSelected) dynamicColors.accent.copy(alpha = 0.7f) else AmpColors.Hairline,
+                    shape = AmpRadii.SmallShape
+                )
+                .semantics(mergeDescendants = true) { selected = offSelected }
+                .clickable(
+                    role = Role.RadioButton,
+                    onClick = { onSelect(0) }
+                )
+                .padding(horizontal = AmpSpacing.Sm, vertical = AmpSpacing.Xs)
+                .testTag("settings_crossfade_option_0"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Desativado",
+                style = AmpTextStyles.Subhead.copy(
+                    fontWeight = if (offSelected) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = if (offSelected) dynamicColors.accent else AmpColors.TextPrimary
+            )
+            if (offSelected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Selecionado",
+                    tint = dynamicColors.accent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
+        ) {
+            timedOptions.forEach { seconds ->
+                val isSelected = selectedSeconds == seconds
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                        .clip(AmpRadii.SmallShape)
+                        .background(if (isSelected) AmpColors.Surface2 else AmpColors.Canvas.copy(alpha = 0.25f))
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) dynamicColors.accent.copy(alpha = 0.7f) else AmpColors.Hairline,
+                            shape = AmpRadii.SmallShape
+                        )
+                        .semantics { selected = isSelected }
+                        .clickable(
+                            role = Role.RadioButton,
+                            onClick = { onSelect(seconds) }
+                        )
+                        .testTag("settings_crossfade_option_$seconds"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${seconds}s",
+                        style = AmpTextStyles.Subhead.tabular().copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                        ),
+                        color = if (isSelected) dynamicColors.accent else AmpColors.TextPrimary
+                    )
+                }
+            }
         }
     }
 }

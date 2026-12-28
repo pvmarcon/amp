@@ -160,6 +160,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setCrossfadeSeconds(seconds: Int) {
+        viewModelScope.launch {
+            val clamped = seconds.coerceIn(0, 10)
+            val updated = streamQuality.value.copy(crossfadeSeconds = clamped)
+            serverRepository.updateStreamQuality(updated)
+        }
+    }
+
     fun updateOfflineOnlyMode(enabled: Boolean) {
         viewModelScope.launch {
             val updated = streamQuality.value.copy(offlineOnlyMode = enabled)
