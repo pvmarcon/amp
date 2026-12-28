@@ -1,0 +1,134 @@
+package com.pvmarcon.amp.ui.screens.connect
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.domain.model.AuthMode
+import com.pvmarcon.amp.domain.model.ConnectionResult
+import com.pvmarcon.amp.domain.model.ServerConfig
+import com.pvmarcon.amp.domain.repository.LibraryRepository
+import com.pvmarcon.amp.domain.repository.ServerRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class ConnectUiState(
+    val url: String = "",
+    val username: String = "",
+    val passwordOrApiKey: String = "",
+    val authMode: AuthMode = AuthMode.SUBSONIC_TOKEN,
+    val isPasswordVisible: Boolean = false,
+    val isConnecting: Boolean = false,
+    val isEnablingDemo: Boolean = false,
+    val errorMessage: String? = null,
+    val isConnected: Boolean = false
+) {
+    val isBusy: Boolean
+        get() = isConnecting || isEnablingDemo
+}
+
+@HiltViewModel
+class ConnectViewModel @Inject constructor(
+    private val serverRepository: ServerRepository,
+    private val libraryRepository: LibraryRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(ConnectUiState())
+    val uiState: StateFlow<ConnectUiState> = _uiState.asStateFlow()
+
+    fun onUrlChange(value: String) {
+        _uiState.update { it.copy(url = value, errorMessage = null) }
+    }
+
+    fun onUsernameChange(value: String) {
+        _uiState.update { it.copy(username = value, errorMessage = null) }
+    }
+
+    fun onPasswordChange(value: String) {
+        _uiState.update { it.copy(passwordOrApiKey = value, errorMessage = null) }
+    }
+
+    fun onAuthModeChange(mode: AuthMode) {
+        _uiState.update { it.copy(authMode = mode, errorMessage = null) }
+    }
+
+    fun onTogglePasswordVisibility() {
+        _uiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
+    }
+
+    fun connect() {
+        val current = _uiState.value
+        if (current.isBusy) return
+
+        val trimmedUrl = current.url.trim()
+        val trimmedUser = current.username.trim()
+        val secret = current.passwordOrApiKey
+
+        val validationError = when {
+            trimmedUrl.isBlank() ->
+                "Informe o endereço do servidor para continuar."
+            !trimmedUrl.startsWith("http://", ignoreCase = true) &&
+                !trimmedUrl.startsWith("https://", ignoreCase = true) ->
+                "O endereço precisa começar com https:// ou http://."
+            current.authMode == AuthMode.SUBSONIC_TOKEN && trimmedUser.isBlank() ->
+                "Informe seu usuário para autenticar no servidor."
+            secret.isBlank() ->
+                if (current.authMode == AuthMode.API_KEY) {
+                    "Informe sua chave de API para continuar."
+                } else {
+                    "Informe sua senha para continuar."
+                }
+            else -> null
+        }
+
+        if (validationError != null) {
+            _uiState.update { it.copy(errorMessage = validationError) }
+            return
+        }
+
+        val config = ServerConfig(
+            baseUrl = trimmedUrl,
+            username = trimmedUser,
+            passwordOrApiKey = secret,
+            authMode = current.authMode,
+            isDemoMode = false
+        )
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isConnecting = true, errorMessage = null) }
+            when (val result = serverRepository.testConnection(config)) {
+                is ConnectionResult.Success -> {
+                    serverRepository.saveServerConfig(config)
+                    libraryRepository.syncLibrary()
+                    _uiState.update { it.copy(isConnecting = false, isConnected = true) }
+                }
+                is ConnectionResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isConnecting = false,
+                            errorMessage = result.message.ifBlank {
+                                "Não foi possível conectar ao servidor. Verifique o endereço e sua conexão e tente novamente."
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun enableDemoMode() {
+        if (_uiState.value.isBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isEnablingDemo = true, errorMessage = null) }
+            serverRepository.enableDemoMode()
+            _uiState.update { it.copy(isEnablingDemo = false, isConnected = true) }
+        }
+    }
+
+    fun onConnectedHandled() {
+        _uiState.update { it.copy(isConnected = false) }
+    }
+}
