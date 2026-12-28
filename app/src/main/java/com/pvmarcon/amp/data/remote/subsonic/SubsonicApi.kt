@@ -14,6 +14,12 @@ interface SubsonicApi {
     ): SubsonicEnvelope
 
     @GET
+    suspend fun getMusicFolders(
+        @Url url: String,
+        @QueryMap auth: Map<String, String>
+    ): SubsonicEnvelope
+
+    @GET
     suspend fun getAlbumList2(
         @Url url: String,
         @QueryMap auth: Map<String, String>,
@@ -31,6 +37,12 @@ interface SubsonicApi {
 
     @GET
     suspend fun getArtists(
+        @Url url: String,
+        @QueryMap auth: Map<String, String>
+    ): SubsonicEnvelope
+
+    @GET
+    suspend fun getIndexes(
         @Url url: String,
         @QueryMap auth: Map<String, String>
     ): SubsonicEnvelope

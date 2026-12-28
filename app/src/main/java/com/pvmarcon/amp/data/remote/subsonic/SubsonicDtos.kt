@@ -23,6 +23,10 @@ data class SubsonicResponseDto(
     val openSubsonic: Boolean = false,
     @SerialName("error")
     val error: SubsonicErrorDto? = null,
+    @SerialName("musicFolders")
+    val musicFolders: MusicFoldersDto? = null,
+    @SerialName("indexes")
+    val indexes: IndexesDto? = null,
     @SerialName("albumList2")
     val albumList2: AlbumList2Dto? = null,
     @SerialName("album")
@@ -47,12 +51,45 @@ data class SubsonicResponseDto(
     val isOk: Boolean get() = status.equals("ok", ignoreCase = true)
 }
 
+class SubsonicApiException(
+    val code: Int,
+    override val message: String
+) : IllegalStateException(message)
+
 @Serializable
 data class SubsonicErrorDto(
     @SerialName("code")
     val code: Int = 0,
     @SerialName("message")
     val message: String = ""
+)
+
+@Serializable
+data class MusicFoldersDto(
+    @SerialName("musicFolder")
+    val musicFolder: List<MusicFolderDto> = emptyList()
+)
+
+@Serializable
+data class MusicFolderDto(
+    @SerialName("id")
+    val id: String = "",
+    @SerialName("name")
+    val name: String = ""
+)
+
+@Serializable
+data class IndexesDto(
+    @SerialName("index")
+    val index: List<IndexDto> = emptyList()
+)
+
+@Serializable
+data class IndexDto(
+    @SerialName("name")
+    val name: String = "",
+    @SerialName("artist")
+    val artist: List<ArtistDto> = emptyList()
 )
 
 @Serializable
