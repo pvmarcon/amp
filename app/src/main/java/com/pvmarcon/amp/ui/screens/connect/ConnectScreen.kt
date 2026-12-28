@@ -36,6 +36,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -226,6 +228,69 @@ fun ConnectScreen(
                 fieldColors = fieldColors,
                 testTag = "connect_pass_field"
             )
+
+            LabeledInput(
+                label = "URL local (Wi-Fi, opcional)",
+                value = uiState.localUrl,
+                onValueChange = viewModel::onLocalUrlChange,
+                placeholder = "http://192.168.1.10:4533",
+                enabled = !uiState.isBusy,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = { viewModel.connect() }
+                ),
+                fieldColors = fieldColors,
+                testTag = "connect_local_url_field"
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                    .clip(AmpRadii.SmallShape)
+                    .background(AmpColors.Surface1)
+                    .border(1.dp, AmpColors.Hairline, AmpRadii.SmallShape)
+                    .clickable(
+                        enabled = !uiState.isBusy,
+                        role = Role.Switch,
+                        onClick = { viewModel.onAutoSwitchLocalUrlChange(!uiState.autoSwitchLocalUrl) }
+                    )
+                    .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Trocar automaticamente no Wi-Fi",
+                        style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.Medium),
+                        color = AmpColors.TextPrimary
+                    )
+                    Text(
+                        text = "Usa a URL local automaticamente na sua rede Wi-Fi.",
+                        style = AmpTextStyles.Footnote,
+                        color = AmpColors.TextSecondary
+                    )
+                }
+                Switch(
+                    checked = uiState.autoSwitchLocalUrl,
+                    onCheckedChange = viewModel::onAutoSwitchLocalUrlChange,
+                    enabled = !uiState.isBusy,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = AmpColors.DefaultAccentFill,
+                        uncheckedThumbColor = AmpColors.TextSecondary,
+                        uncheckedTrackColor = AmpColors.Surface3,
+                        uncheckedBorderColor = Color.Transparent
+                    ),
+                    modifier = Modifier.testTag("connect_autoswitch_toggle")
+                )
+            }
         }
 
         // Inline non-blaming error banner

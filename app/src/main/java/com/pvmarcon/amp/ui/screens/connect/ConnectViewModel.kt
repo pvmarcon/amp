@@ -17,6 +17,8 @@ import javax.inject.Inject
 
 data class ConnectUiState(
     val url: String = "",
+    val localUrl: String = "",
+    val autoSwitchLocalUrl: Boolean = true,
     val username: String = "",
     val passwordOrApiKey: String = "",
     val authMode: AuthMode = AuthMode.SUBSONIC_TOKEN,
@@ -43,6 +45,14 @@ class ConnectViewModel @Inject constructor(
         _uiState.update { it.copy(url = value, errorMessage = null) }
     }
 
+    fun onLocalUrlChange(value: String) {
+        _uiState.update { it.copy(localUrl = value, errorMessage = null) }
+    }
+
+    fun onAutoSwitchLocalUrlChange(enabled: Boolean) {
+        _uiState.update { it.copy(autoSwitchLocalUrl = enabled, errorMessage = null) }
+    }
+
     fun onUsernameChange(value: String) {
         _uiState.update { it.copy(username = value, errorMessage = null) }
     }
@@ -64,6 +74,7 @@ class ConnectViewModel @Inject constructor(
         if (current.isBusy) return
 
         val trimmedUrl = current.url.trim()
+        val trimmedLocalUrl = current.localUrl.trim().takeIf { it.isNotBlank() }
         val trimmedUser = current.username.trim()
         val secret = current.passwordOrApiKey
 
@@ -73,6 +84,10 @@ class ConnectViewModel @Inject constructor(
             !trimmedUrl.startsWith("http://", ignoreCase = true) &&
                 !trimmedUrl.startsWith("https://", ignoreCase = true) ->
                 "O endereço precisa começar com https:// ou http://."
+            trimmedLocalUrl != null &&
+                !trimmedLocalUrl.startsWith("http://", ignoreCase = true) &&
+                !trimmedLocalUrl.startsWith("https://", ignoreCase = true) ->
+                "A URL local precisa começar com https:// ou http://."
             current.authMode == AuthMode.SUBSONIC_TOKEN && trimmedUser.isBlank() ->
                 "Informe seu usuário para autenticar no servidor."
             secret.isBlank() ->
@@ -94,7 +109,9 @@ class ConnectViewModel @Inject constructor(
             username = trimmedUser,
             passwordOrApiKey = secret,
             authMode = current.authMode,
-            isDemoMode = false
+            isDemoMode = false,
+            localBaseUrl = trimmedLocalUrl,
+            autoSwitchLocalUrl = current.autoSwitchLocalUrl
         )
 
         viewModelScope.launch {

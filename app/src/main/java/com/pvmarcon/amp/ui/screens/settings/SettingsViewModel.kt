@@ -2,11 +2,15 @@ package com.pvmarcon.amp.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.domain.model.ActiveEndpointInfo
+import com.pvmarcon.amp.domain.model.ReplayGainMode
 import com.pvmarcon.amp.domain.model.ServerConfig
+import com.pvmarcon.amp.domain.model.StorageStats
 import com.pvmarcon.amp.domain.model.StreamQualitySettings
 import com.pvmarcon.amp.domain.model.TranscodingProfile
 import com.pvmarcon.amp.domain.model.UpdateState
 import com.pvmarcon.amp.domain.repository.LibraryRepository
+import com.pvmarcon.amp.domain.repository.OfflineRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.domain.repository.UpdateRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,14 +26,20 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val serverRepository: ServerRepository,
     private val libraryRepository: LibraryRepository,
+    private val offlineRepository: OfflineRepository,
     private val updateRepository: UpdateRepository
 ) : ViewModel() {
 
     val serverConfig: StateFlow<ServerConfig?> = serverRepository.serverConfig
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val activeEndpointInfo: StateFlow<ActiveEndpointInfo?> = serverRepository.activeEndpointInfo
+
     val streamQuality: StateFlow<StreamQualitySettings> = serverRepository.streamQualitySettings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StreamQualitySettings())
+
+    val storageStats: StateFlow<StorageStats> = offlineRepository.observeStorageStats()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StorageStats())
 
     val updateState: StateFlow<UpdateState> = updateRepository.updateState
 
@@ -38,6 +48,18 @@ class SettingsViewModel @Inject constructor(
 
     private val _syncMessage = MutableStateFlow<String?>(null)
     val syncMessage: StateFlow<String?> = _syncMessage.asStateFlow()
+
+    private val _isCheckingLocalConnection = MutableStateFlow(false)
+    val isCheckingLocalConnection: StateFlow<Boolean> = _isCheckingLocalConnection.asStateFlow()
+
+    private val _endpointMessage = MutableStateFlow<String?>(null)
+    val endpointMessage: StateFlow<String?> = _endpointMessage.asStateFlow()
+
+    private val _isClearingStorage = MutableStateFlow(false)
+    val isClearingStorage: StateFlow<Boolean> = _isClearingStorage.asStateFlow()
+
+    private val _storageMessage = MutableStateFlow<String?>(null)
+    val storageMessage: StateFlow<String?> = _storageMessage.asStateFlow()
 
     fun syncLibrary() {
         if (_isSyncing.value) return
@@ -52,6 +74,54 @@ class SettingsViewModel @Inject constructor(
                     _syncMessage.value = "Não foi possível sincronizar a biblioteca. Tente novamente."
                 }
             _isSyncing.value = false
+        }
+    }
+
+    fun saveLocalBaseUrl(rawUrl: String) {
+        val current = serverConfig.value ?: return
+        val trimmed = rawUrl.trim().takeIf { it.isNotBlank() }
+        if (trimmed != null &&
+            !trimmed.startsWith("http://", ignoreCase = true) &&
+            !trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            _endpointMessage.value = "A URL local precisa começar com https:// ou http://."
+            return
+        }
+
+        viewModelScope.launch {
+            _endpointMessage.value = null
+            serverRepository.saveServerConfig(current.copy(localBaseUrl = trimmed))
+            serverRepository.resolveActiveBaseUrl(forceRefresh = true)
+            _endpointMessage.value = if (trimmed != null) {
+                "URL local salva."
+            } else {
+                "URL local removida."
+            }
+        }
+    }
+
+    fun updateAutoSwitchLocalUrl(enabled: Boolean) {
+        val current = serverConfig.value ?: return
+        viewModelScope.launch {
+            _endpointMessage.value = null
+            serverRepository.saveServerConfig(current.copy(autoSwitchLocalUrl = enabled))
+            serverRepository.resolveActiveBaseUrl(forceRefresh = true)
+        }
+    }
+
+    fun verifyLocalConnection() {
+        if (_isCheckingLocalConnection.value) return
+        viewModelScope.launch {
+            _isCheckingLocalConnection.value = true
+            _endpointMessage.value = null
+            val resolved = serverRepository.resolveActiveBaseUrl(forceRefresh = true)
+            val info = serverRepository.activeEndpointInfo.value
+            _endpointMessage.value = when {
+                resolved.isNullOrBlank() -> "Não foi possível verificar a conexão local."
+                info?.isUsingLocal == true -> "Conexão local ativa."
+                else -> "URL local indisponível no momento. Usando URL externa."
+            }
+            _isCheckingLocalConnection.value = false
         }
     }
 
@@ -73,6 +143,65 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val updated = streamQuality.value.copy(cellularProfile = profile)
             serverRepository.updateStreamQuality(updated)
+        }
+    }
+
+    fun updateDownloadProfile(profile: TranscodingProfile) {
+        viewModelScope.launch {
+            val updated = streamQuality.value.copy(downloadProfile = profile)
+            serverRepository.updateStreamQuality(updated)
+        }
+    }
+
+    fun updateReplayGainMode(mode: ReplayGainMode) {
+        viewModelScope.launch {
+            val updated = streamQuality.value.copy(replayGainMode = mode)
+            serverRepository.updateStreamQuality(updated)
+        }
+    }
+
+    fun updateOfflineOnlyMode(enabled: Boolean) {
+        viewModelScope.launch {
+            val updated = streamQuality.value.copy(offlineOnlyMode = enabled)
+            serverRepository.updateStreamQuality(updated)
+        }
+    }
+
+    fun updateDownloadWifiOnly(enabled: Boolean) {
+        viewModelScope.launch {
+            val updated = streamQuality.value.copy(downloadWifiOnly = enabled)
+            serverRepository.updateStreamQuality(updated)
+        }
+    }
+
+    fun updateStreamCacheLimitMb(limitMb: Int) {
+        viewModelScope.launch {
+            val updated = streamQuality.value.copy(streamCacheLimitMb = limitMb)
+            serverRepository.updateStreamQuality(updated)
+        }
+    }
+
+    fun clearStreamCache() {
+        if (_isClearingStorage.value) return
+        viewModelScope.launch {
+            _isClearingStorage.value = true
+            _storageMessage.value = null
+            offlineRepository.clearStreamCache()
+                .onSuccess { _storageMessage.value = "Cache de streaming limpo." }
+                .onFailure { _storageMessage.value = "Não foi possível limpar o cache." }
+            _isClearingStorage.value = false
+        }
+    }
+
+    fun clearAllDownloads() {
+        if (_isClearingStorage.value) return
+        viewModelScope.launch {
+            _isClearingStorage.value = true
+            _storageMessage.value = null
+            offlineRepository.clearAllDownloads()
+                .onSuccess { _storageMessage.value = "Downloads removidos." }
+                .onFailure { _storageMessage.value = "Não foi possível remover os downloads." }
+            _isClearingStorage.value = false
         }
     }
 
