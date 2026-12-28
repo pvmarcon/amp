@@ -67,6 +67,8 @@ class AmpPlayerController @Inject constructor(
     private var loadTrackJob: Job? = null
     private var instantMixJob: Job? = null
 
+    private var autoPlayState = PlaybackAutoPlayState()
+
     private var scrobbledSongId: String? = null
     private var hasSubmittedScrobble: Boolean = false
 
@@ -95,6 +97,19 @@ class AmpPlayerController @Inject constructor(
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isDemoPlayback) return
+            val controller = mediaController
+            val isReady = controller?.playbackState == Player.STATE_READY
+            val (nextAutoPlay, shouldResume) = autoPlayState.onIsPlayingChanged(
+                isPlaying = isPlaying,
+                isReady = isReady
+            )
+            autoPlayState = nextAutoPlay
+            if (shouldResume && controller != null) {
+                controller.playWhenReady = true
+                controller.play()
+                return
+            }
+
             _playbackState.update { it.copy(isPlaying = isPlaying) }
             if (isPlaying) {
                 startRealProgressTicker()
@@ -121,8 +136,19 @@ class AmpPlayerController @Inject constructor(
                         )
                     }
                     applyPlaybackVolume(queueState.currentSong, positionMs, durationMs)
+                    if (controller != null) {
+                        val (nextAutoPlay, shouldResume) = autoPlayState.onReadyState(
+                            isPlaying = controller.isPlaying
+                        )
+                        autoPlayState = nextAutoPlay
+                        if (shouldResume) {
+                            controller.playWhenReady = true
+                            controller.play()
+                        }
+                    }
                 }
                 Player.STATE_ENDED -> {
+                    if (autoPlayState.shouldIgnoreTrackEnded()) return
                     realProgressJob?.cancel()
                     handleTrackEnded()
                 }
@@ -134,6 +160,7 @@ class AmpPlayerController @Inject constructor(
 
         override fun onPlayerError(error: PlaybackException) {
             if (isDemoPlayback) return
+            autoPlayState = autoPlayState.onManualPauseOrStop()
             realProgressJob?.cancel()
             _playbackState.update {
                 it.copy(
@@ -180,6 +207,7 @@ class AmpPlayerController @Inject constructor(
         }
 
         if (controller.isPlaying) {
+            autoPlayState = autoPlayState.onManualPauseOrStop()
             controller.pause()
         } else {
             if (controller.playbackState == Player.STATE_ENDED) {
@@ -188,6 +216,8 @@ class AmpPlayerController @Inject constructor(
             if (controller.mediaItemCount == 0) {
                 playCurrentTrack()
             } else {
+                autoPlayState = autoPlayState.copy(pendingAutoPlay = true, resumeAttempts = 0)
+                controller.playWhenReady = true
                 controller.play()
             }
         }
@@ -349,6 +379,7 @@ class AmpPlayerController @Inject constructor(
     }
 
     private fun pausePlayback() {
+        autoPlayState = autoPlayState.onManualPauseOrStop()
         demoTickerJob?.cancel()
         realProgressJob?.cancel()
         if (!isDemoPlayback) {
@@ -390,6 +421,7 @@ class AmpPlayerController @Inject constructor(
         demoTickerJob?.cancel()
         realProgressJob?.cancel()
 
+        autoPlayState = autoPlayState.onTrackLoadStarted()
         fadeInActiveForCurrentTrack = isAutomaticTransition && currentCrossfadeSeconds > 0
         scrobbledSongId = song.id
         hasSubmittedScrobble = false
@@ -431,6 +463,7 @@ class AmpPlayerController @Inject constructor(
             }
 
             if (resolvedUri == null) {
+                autoPlayState = autoPlayState.onManualPauseOrStop()
                 _playbackState.update {
                     it.copy(
                         isPlaying = false,
@@ -447,6 +480,7 @@ class AmpPlayerController @Inject constructor(
 
     private fun startDemoPlayback(song: Song, durationMs: Long, qualityBadge: String) {
         isDemoPlayback = true
+        autoPlayState = autoPlayState.onManualPauseOrStop()
         mediaController?.pause()
 
         _playbackState.update {
@@ -494,6 +528,7 @@ class AmpPlayerController @Inject constructor(
         isDemoPlayback = false
         val controller = getOrConnectController()
         if (controller == null) {
+            autoPlayState = autoPlayState.onManualPauseOrStop()
             _playbackState.update {
                 it.copy(
                     isPlaying = false,
@@ -523,9 +558,11 @@ class AmpPlayerController @Inject constructor(
             .build()
 
         applyPlaybackVolume(song, positionMs = 0L, durationMs = fallbackDurationMs)
-        controller.setMediaItem(mediaItem)
+        controller.setMediaItem(mediaItem, /* resetPosition = */ true)
+        controller.playWhenReady = true
         controller.prepare()
         controller.play()
+        autoPlayState = autoPlayState.onTrackHandedOff()
 
         _playbackState.update {
             it.copy(
@@ -564,6 +601,7 @@ class AmpPlayerController @Inject constructor(
 
     private fun handleTrackEnded() {
         if (sleepTimerManager.onTrackFinished()) {
+            autoPlayState = autoPlayState.onManualPauseOrStop()
             demoTickerJob?.cancel()
             realProgressJob?.cancel()
             if (!isDemoPlayback) {
@@ -591,6 +629,7 @@ class AmpPlayerController @Inject constructor(
             syncQueueToState()
             playCurrentTrack(isAutomaticTransition = true)
         } else {
+            autoPlayState = autoPlayState.onManualPauseOrStop()
             demoTickerJob?.cancel()
             realProgressJob?.cancel()
             _playbackState.update {
@@ -604,6 +643,7 @@ class AmpPlayerController @Inject constructor(
     }
 
     private fun stopPlayback() {
+        autoPlayState = autoPlayState.onManualPauseOrStop()
         instantMixJob?.cancel()
         loadTrackJob?.cancel()
         demoTickerJob?.cancel()
@@ -691,3 +731,61 @@ class AmpPlayerController @Inject constructor(
         const val SCROBBLE_THRESHOLD_MS = 30_000L
     }
 }
+
+/**
+ * Pure state machine guarding continuous track transitions against Binder IPC races
+ * where MediaController stays paused in STATE_READY or emits duplicate STATE_ENDED
+ * callbacks while the next track is being resolved asynchronously.
+ */
+internal data class PlaybackAutoPlayState(
+    val pendingAutoPlay: Boolean = false,
+    val isLoadingTrack: Boolean = false,
+    val resumeAttempts: Int = 0
+) {
+    fun onTrackLoadStarted(): PlaybackAutoPlayState = PlaybackAutoPlayState(
+        pendingAutoPlay = true,
+        isLoadingTrack = true,
+        resumeAttempts = 0
+    )
+
+    fun onTrackHandedOff(): PlaybackAutoPlayState = copy(
+        isLoadingTrack = false
+    )
+
+    fun onManualPauseOrStop(): PlaybackAutoPlayState = PlaybackAutoPlayState(
+        pendingAutoPlay = false,
+        isLoadingTrack = false,
+        resumeAttempts = 0
+    )
+
+    fun shouldIgnoreTrackEnded(): Boolean = isLoadingTrack
+
+    fun onReadyState(isPlaying: Boolean): Pair<PlaybackAutoPlayState, Boolean> {
+        if (isPlaying) {
+            return copy(pendingAutoPlay = false, resumeAttempts = 0) to false
+        }
+        val shouldResume = pendingAutoPlay && resumeAttempts < MAX_AUTO_RESUME_ATTEMPTS
+        return if (shouldResume) {
+            copy(resumeAttempts = resumeAttempts + 1) to true
+        } else {
+            this to false
+        }
+    }
+
+    fun onIsPlayingChanged(isPlaying: Boolean, isReady: Boolean): Pair<PlaybackAutoPlayState, Boolean> {
+        if (isPlaying) {
+            return copy(pendingAutoPlay = false, resumeAttempts = 0) to false
+        }
+        val shouldResume = pendingAutoPlay && isReady && resumeAttempts < MAX_AUTO_RESUME_ATTEMPTS
+        return if (shouldResume) {
+            copy(resumeAttempts = resumeAttempts + 1) to true
+        } else {
+            this to false
+        }
+    }
+
+    companion object {
+        const val MAX_AUTO_RESUME_ATTEMPTS = 3
+    }
+}
+
