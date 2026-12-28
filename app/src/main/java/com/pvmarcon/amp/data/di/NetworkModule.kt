@@ -1,6 +1,7 @@
 package com.pvmarcon.amp.data.di
 
 import com.pvmarcon.amp.BuildConfig
+import com.pvmarcon.amp.data.remote.lyrics.LrcLibApi
 import com.pvmarcon.amp.data.remote.subsonic.SubsonicApi
 import dagger.Module
 import dagger.Provides
@@ -57,5 +58,19 @@ object NetworkModule {
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
             .create(SubsonicApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideLrcLibApi(
+        okHttpClient: OkHttpClient,
+        json: Json
+    ): LrcLibApi {
+        return Retrofit.Builder()
+            .baseUrl("https://lrclib.net/")
+            .client(okHttpClient)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(LrcLibApi::class.java)
     }
 }
