@@ -1,0 +1,580 @@
+package com.pvmarcon.amp.player
+
+import android.content.ComponentName
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import androidx.core.content.ContextCompat
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.pvmarcon.amp.domain.model.NetworkType
+import com.pvmarcon.amp.domain.model.PlaybackState
+import com.pvmarcon.amp.domain.model.Song
+import com.pvmarcon.amp.domain.repository.LibraryRepository
+import com.pvmarcon.amp.domain.repository.PlaybackSourceResolver
+import com.pvmarcon.amp.domain.repository.ServerRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.resume
+
+@Singleton
+class AmpPlayerController @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val playbackSourceResolver: PlaybackSourceResolver,
+    private val libraryRepository: LibraryRepository,
+    private val serverRepository: ServerRepository
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private var queueState = QueueState()
+    private val _playbackState = MutableStateFlow(PlaybackState())
+    val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
+
+    private var mediaController: MediaController? = null
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+
+    private var isDemoPlayback = false
+    private var demoTickerJob: Job? = null
+    private var realProgressJob: Job? = null
+    private var loadTrackJob: Job? = null
+
+    private var scrobbledSongId: String? = null
+    private var hasSubmittedScrobble: Boolean = false
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isDemoPlayback) return
+            _playbackState.update { it.copy(isPlaying = isPlaying) }
+            if (isPlaying) {
+                startRealProgressTicker()
+            } else {
+                realProgressJob?.cancel()
+            }
+        }
+
+        override fun onPlaybackStateChanged(state: Int) {
+            if (isDemoPlayback) return
+            when (state) {
+                Player.STATE_BUFFERING -> {
+                    _playbackState.update { it.copy(isBuffering = true) }
+                }
+                Player.STATE_READY -> {
+                    val controller = mediaController
+                    val durationMs = controller?.duration?.takeIf { it != C.TIME_UNSET && it > 0L }
+                        ?: ((queueState.currentSong?.durationSeconds ?: 0) * 1000L)
+                    _playbackState.update {
+                        it.copy(
+                            isBuffering = false,
+                            durationMs = durationMs
+                        )
+                    }
+                }
+                Player.STATE_ENDED -> {
+                    realProgressJob?.cancel()
+                    handleTrackEnded()
+                }
+                Player.STATE_IDLE -> {
+                    _playbackState.update { it.copy(isBuffering = false) }
+                }
+            }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            if (isDemoPlayback) return
+            realProgressJob?.cancel()
+            _playbackState.update {
+                it.copy(
+                    isPlaying = false,
+                    isBuffering = false,
+                    errorMessage = "Não foi possível reproduzir esta faixa."
+                )
+            }
+        }
+    }
+
+    fun playSongs(songs: List<Song>, startIndex: Int = 0) {
+        if (songs.isEmpty()) return
+        queueState = QueueManager.setQueue(
+            songs = songs,
+            startIndex = startIndex,
+            shuffle = queueState.shuffleEnabled,
+            repeatMode = queueState.repeatMode
+        )
+        syncQueueToState()
+        playCurrentTrack()
+    }
+
+    fun playPause() {
+        val currentSong = queueState.currentSong ?: return
+        if (isDemoPlayback) {
+            val willPlay = !_playbackState.value.isPlaying
+            _playbackState.update { it.copy(isPlaying = willPlay, errorMessage = null) }
+            if (willPlay) {
+                if (_playbackState.value.positionMs >= _playbackState.value.durationMs && _playbackState.value.durationMs > 0L) {
+                    _playbackState.update { it.copy(positionMs = 0L) }
+                }
+                startDemoTicker()
+            } else {
+                demoTickerJob?.cancel()
+            }
+            return
+        }
+
+        val controller = mediaController
+        if (controller == null) {
+            playCurrentTrack()
+            return
+        }
+
+        if (controller.isPlaying) {
+            controller.pause()
+        } else {
+            if (controller.playbackState == Player.STATE_ENDED) {
+                controller.seekTo(0L)
+            }
+            if (controller.mediaItemCount == 0) {
+                playCurrentTrack()
+            } else {
+                controller.play()
+            }
+        }
+        // Keep currentSong reference used to satisfy non-null check
+        if (_playbackState.value.currentSong?.id != currentSong.id) {
+            syncQueueToState()
+        }
+    }
+
+    fun seekTo(positionMs: Long) {
+        val duration = _playbackState.value.durationMs
+        val clamped = if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L)
+        if (isDemoPlayback) {
+            _playbackState.update { it.copy(positionMs = clamped) }
+            maybeSubmitScrobble(queueState.currentSong, clamped, duration)
+            return
+        }
+        mediaController?.seekTo(clamped)
+        _playbackState.update { it.copy(positionMs = clamped) }
+        maybeSubmitScrobble(queueState.currentSong, clamped, duration)
+    }
+
+    fun skipNext() {
+        val nextIdx = QueueManager.nextIndex(
+            currentIndex = queueState.currentIndex,
+            size = queueState.queue.size,
+            repeatMode = queueState.repeatMode,
+            isManualSkip = true
+        ) ?: return
+
+        queueState = QueueManager.selectIndex(queueState, nextIdx)
+        syncQueueToState()
+        playCurrentTrack()
+    }
+
+    fun skipPrevious() {
+        if (queueState.currentSong == null) return
+        if (_playbackState.value.positionMs > PREVIOUS_RESTART_THRESHOLD_MS) {
+            seekTo(0L)
+            return
+        }
+
+        val prevIdx = QueueManager.previousIndex(
+            currentIndex = queueState.currentIndex,
+            size = queueState.queue.size,
+            repeatMode = queueState.repeatMode
+        )
+
+        if (prevIdx != null) {
+            queueState = QueueManager.selectIndex(queueState, prevIdx)
+            syncQueueToState()
+            playCurrentTrack()
+        } else {
+            seekTo(0L)
+        }
+    }
+
+    fun toggleShuffle() {
+        queueState = QueueManager.toggleShuffle(queueState)
+        syncQueueToState()
+    }
+
+    fun cycleRepeatMode() {
+        queueState = QueueManager.cycleRepeatMode(queueState)
+        syncQueueToState()
+    }
+
+    fun playNext(song: Song) {
+        val wasEmpty = queueState.isEmpty
+        queueState = QueueManager.playNext(queueState, song)
+        syncQueueToState()
+        if (wasEmpty) {
+            playCurrentTrack()
+        }
+    }
+
+    fun addToQueue(song: Song) {
+        val wasEmpty = queueState.isEmpty
+        queueState = QueueManager.addToQueue(queueState, song)
+        syncQueueToState()
+        if (wasEmpty) {
+            playCurrentTrack()
+        }
+    }
+
+    fun reorderQueue(fromIndex: Int, toIndex: Int) {
+        queueState = QueueManager.reorder(queueState, fromIndex, toIndex)
+        syncQueueToState()
+    }
+
+    fun removeFromQueue(index: Int) {
+        val removedCurrent = index == queueState.currentIndex
+        queueState = QueueManager.removeAt(queueState, index)
+        syncQueueToState()
+
+        if (queueState.isEmpty) {
+            stopPlayback()
+        } else if (removedCurrent) {
+            playCurrentTrack()
+        }
+    }
+
+    fun playQueueIndex(index: Int) {
+        if (index !in queueState.queue.indices) return
+        queueState = QueueManager.selectIndex(queueState, index)
+        syncQueueToState()
+        playCurrentTrack()
+    }
+
+    fun toggleCurrentSongStar() {
+        val current = queueState.currentSong ?: return
+        val newStarred = !current.isStarred
+
+        queueState = QueueManager.updateSongStar(queueState, current.id, newStarred)
+        syncQueueToState()
+
+        scope.launch(Dispatchers.IO) {
+            val result = libraryRepository.toggleStar(current.id, current.isStarred)
+            if (result.isFailure) {
+                withContext(Dispatchers.Main.immediate) {
+                    queueState = QueueManager.updateSongStar(queueState, current.id, current.isStarred)
+                    syncQueueToState()
+                }
+            }
+        }
+    }
+
+    fun clearError() {
+        _playbackState.update { it.copy(errorMessage = null) }
+    }
+
+    private fun playCurrentTrack() {
+        val song = queueState.currentSong ?: return
+
+        loadTrackJob?.cancel()
+        demoTickerJob?.cancel()
+        realProgressJob?.cancel()
+
+        scrobbledSongId = song.id
+        hasSubmittedScrobble = false
+
+        val fallbackDurationMs = (song.durationSeconds.coerceAtLeast(1)) * 1000L
+        _playbackState.update {
+            it.copy(
+                currentSong = song,
+                queue = queueState.queue,
+                currentIndex = queueState.currentIndex,
+                isBuffering = true,
+                positionMs = 0L,
+                durationMs = fallbackDurationMs,
+                errorMessage = null
+            )
+        }
+
+        // Notify server that playback started (Now Playing scrobble)
+        scope.launch(Dispatchers.IO) {
+            runCatching { libraryRepository.scrobble(song.id, submission = false) }
+        }
+
+        loadTrackJob = scope.launch {
+            val networkType = detectNetworkType()
+            val resolvedUri = withContext(Dispatchers.IO) {
+                runCatching { playbackSourceResolver.resolveMediaUri(song, networkType) }.getOrNull()
+            }
+            val isDemoServer = withContext(Dispatchers.IO) {
+                runCatching { serverRepository.serverConfig.firstOrNull()?.isDemoMode == true }.getOrDefault(false)
+            }
+
+            val isDemoUri = resolvedUri?.scheme.equals(DEMO_SCHEME, ignoreCase = true)
+            if (isDemoUri || (resolvedUri == null && isDemoServer)) {
+                startDemoPlayback(song, fallbackDurationMs)
+                return@launch
+            }
+
+            if (resolvedUri == null) {
+                _playbackState.update {
+                    it.copy(
+                        isPlaying = false,
+                        isBuffering = false,
+                        errorMessage = "Não foi possível obter o áudio desta faixa."
+                    )
+                }
+                return@launch
+            }
+
+            startRealPlayback(song, resolvedUri, fallbackDurationMs)
+        }
+    }
+
+    private fun startDemoPlayback(song: Song, durationMs: Long) {
+        isDemoPlayback = true
+        mediaController?.pause()
+
+        _playbackState.update {
+            it.copy(
+                currentSong = song,
+                isPlaying = true,
+                isBuffering = false,
+                positionMs = 0L,
+                durationMs = durationMs,
+                errorMessage = null
+            )
+        }
+        startDemoTicker()
+    }
+
+    private fun startDemoTicker() {
+        demoTickerJob?.cancel()
+        demoTickerJob = scope.launch {
+            while (isActive) {
+                delay(TICK_INTERVAL_MS)
+                val state = _playbackState.value
+                if (!isDemoPlayback || !state.isPlaying) continue
+
+                val duration = state.durationMs.coerceAtLeast(1_000L)
+                val nextPos = state.positionMs + TICK_INTERVAL_MS
+
+                if (nextPos >= duration) {
+                    handleTrackEnded()
+                    break
+                } else {
+                    _playbackState.update { it.copy(positionMs = nextPos) }
+                    maybeSubmitScrobble(state.currentSong, nextPos, duration)
+                }
+            }
+        }
+    }
+
+    private suspend fun startRealPlayback(song: Song, uri: Uri, fallbackDurationMs: Long) {
+        isDemoPlayback = false
+        val controller = getOrConnectController()
+        if (controller == null) {
+            _playbackState.update {
+                it.copy(
+                    isPlaying = false,
+                    isBuffering = false,
+                    errorMessage = "Serviço de reprodução indisponível."
+                )
+            }
+            return
+        }
+
+        val artworkUrl = serverRepository.buildCoverArtUrl(song.coverArtId, sizePx = 600)
+        val metadata = MediaMetadata.Builder()
+            .setTitle(song.title)
+            .setArtist(song.artist)
+            .setAlbumTitle(song.album)
+            .apply {
+                if (!artworkUrl.isNullOrBlank()) {
+                    setArtworkUri(Uri.parse(artworkUrl))
+                }
+            }
+            .build()
+
+        val mediaItem = MediaItem.Builder()
+            .setMediaId(song.id)
+            .setUri(uri)
+            .setMediaMetadata(metadata)
+            .build()
+
+        controller.setMediaItem(mediaItem)
+        controller.prepare()
+        controller.play()
+
+        _playbackState.update {
+            it.copy(
+                currentSong = song,
+                durationMs = fallbackDurationMs,
+                positionMs = 0L,
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun startRealProgressTicker() {
+        realProgressJob?.cancel()
+        realProgressJob = scope.launch {
+            while (isActive) {
+                val controller = mediaController
+                if (controller != null && !isDemoPlayback) {
+                    val pos = controller.currentPosition.coerceAtLeast(0L)
+                    val dur = controller.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+                        ?: _playbackState.value.durationMs
+                    _playbackState.update {
+                        it.copy(
+                            positionMs = pos,
+                            durationMs = dur,
+                            isPlaying = controller.isPlaying
+                        )
+                    }
+                    maybeSubmitScrobble(queueState.currentSong, pos, dur)
+                }
+                delay(TICK_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun handleTrackEnded() {
+        val nextIdx = QueueManager.nextIndex(
+            currentIndex = queueState.currentIndex,
+            size = queueState.queue.size,
+            repeatMode = queueState.repeatMode,
+            isManualSkip = false
+        )
+
+        if (nextIdx != null) {
+            queueState = QueueManager.selectIndex(queueState, nextIdx)
+            syncQueueToState()
+            playCurrentTrack()
+        } else {
+            demoTickerJob?.cancel()
+            realProgressJob?.cancel()
+            _playbackState.update {
+                it.copy(
+                    isPlaying = false,
+                    isBuffering = false,
+                    positionMs = it.durationMs
+                )
+            }
+        }
+    }
+
+    private fun stopPlayback() {
+        loadTrackJob?.cancel()
+        demoTickerJob?.cancel()
+        realProgressJob?.cancel()
+        isDemoPlayback = false
+        mediaController?.stop()
+        mediaController?.clearMediaItems()
+        scrobbledSongId = null
+        hasSubmittedScrobble = false
+        _playbackState.update {
+            it.copy(
+                currentSong = null,
+                queue = emptyList(),
+                currentIndex = -1,
+                isPlaying = false,
+                isBuffering = false,
+                positionMs = 0L,
+                durationMs = 0L
+            )
+        }
+    }
+
+    private fun maybeSubmitScrobble(song: Song?, positionMs: Long, durationMs: Long) {
+        if (song == null || hasSubmittedScrobble || scrobbledSongId != song.id) return
+        if (durationMs <= 0L) return
+
+        val halfDurationReached = positionMs >= durationMs / 2L
+        val thirtySecondsReached = positionMs >= SCROBBLE_THRESHOLD_MS
+        if (halfDurationReached || thirtySecondsReached) {
+            hasSubmittedScrobble = true
+            scope.launch(Dispatchers.IO) {
+                runCatching { libraryRepository.scrobble(song.id, submission = true) }
+            }
+        }
+    }
+
+    private fun syncQueueToState() {
+        _playbackState.update { state ->
+            state.copy(
+                currentSong = queueState.currentSong,
+                queue = queueState.queue,
+                currentIndex = queueState.currentIndex,
+                shuffleEnabled = queueState.shuffleEnabled,
+                repeatMode = queueState.repeatMode
+            )
+        }
+    }
+
+    private suspend fun getOrConnectController(): MediaController? {
+        mediaController?.let { existing ->
+            if (existing.isConnected) return existing
+        }
+
+        val sessionToken = SessionToken(
+            context,
+            ComponentName(context, AmpMediaService::class.java)
+        )
+        val future = MediaController.Builder(context, sessionToken).buildAsync()
+        controllerFuture = future
+
+        return suspendCancellableCoroutine { continuation ->
+            future.addListener(
+                {
+                    val controller = runCatching { future.get() }.getOrNull()
+                    if (controller != null) {
+                        controller.removeListener(playerListener)
+                        controller.addListener(playerListener)
+                        mediaController = controller
+                    }
+                    if (continuation.isActive) {
+                        continuation.resume(controller)
+                    }
+                },
+                ContextCompat.getMainExecutor(context)
+            )
+        }
+    }
+
+    private fun detectNetworkType(): NetworkType {
+        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return NetworkType.WIFI
+        val activeNetwork = connectivityManager.activeNetwork ?: return NetworkType.WIFI
+        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return NetworkType.WIFI
+        return if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        ) {
+            NetworkType.WIFI
+        } else {
+            NetworkType.CELLULAR
+        }
+    }
+
+    private companion object {
+        const val DEMO_SCHEME = "amp-demo"
+        const val TICK_INTERVAL_MS = 250L
+        const val PREVIOUS_RESTART_THRESHOLD_MS = 3_000L
+        const val SCROBBLE_THRESHOLD_MS = 30_000L
+    }
+}
