@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pvmarcon.amp.domain.model.AudioEnhancementMode
 import com.pvmarcon.amp.domain.model.AuthMode
 import com.pvmarcon.amp.domain.model.ReplayGainMode
 import com.pvmarcon.amp.domain.model.ServerConfig
@@ -43,6 +44,7 @@ class UserPreferencesStore @Inject constructor(
         val DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("stream_download_wifi_only")
         val STREAM_CACHE_LIMIT_MB = intPreferencesKey("stream_cache_limit_mb")
         val REPLAY_GAIN_MODE = stringPreferencesKey("stream_replay_gain_mode")
+        val AUDIO_ENHANCEMENT_MODE = stringPreferencesKey("audio_enhancement_mode")
         val CROSSFADE_SECONDS = intPreferencesKey("crossfade_seconds")
 
         val DISMISSED_UPDATE_TAG = stringPreferencesKey("dismissed_update_tag")
@@ -82,7 +84,10 @@ class UserPreferencesStore @Inject constructor(
     val streamQualitySettings: Flow<StreamQualitySettings> = context.ampUserPrefsDataStore.data.map { prefs ->
         val replayGainMode = prefs[Keys.REPLAY_GAIN_MODE]
             ?.let { runCatching { ReplayGainMode.valueOf(it) }.getOrNull() }
-            ?: ReplayGainMode.TRACK
+            ?: ReplayGainMode.OFF
+        val audioEnhancementMode = prefs[Keys.AUDIO_ENHANCEMENT_MODE]
+            ?.let { runCatching { AudioEnhancementMode.valueOf(it) }.getOrNull() }
+            ?: AudioEnhancementMode.DYNAMIC
         StreamQualitySettings(
             wifiProfile = TranscodingProfile(
                 format = prefs[Keys.WIFI_FORMAT] ?: "raw",
@@ -100,6 +105,7 @@ class UserPreferencesStore @Inject constructor(
             downloadWifiOnly = prefs[Keys.DOWNLOAD_WIFI_ONLY] ?: true,
             streamCacheLimitMb = prefs[Keys.STREAM_CACHE_LIMIT_MB] ?: 1024,
             replayGainMode = replayGainMode,
+            audioEnhancementMode = audioEnhancementMode,
             crossfadeSeconds = (prefs[Keys.CROSSFADE_SECONDS] ?: 0).coerceIn(0, 10)
         )
     }
@@ -154,6 +160,7 @@ class UserPreferencesStore @Inject constructor(
             prefs[Keys.DOWNLOAD_WIFI_ONLY] = settings.downloadWifiOnly
             prefs[Keys.STREAM_CACHE_LIMIT_MB] = settings.streamCacheLimitMb
             prefs[Keys.REPLAY_GAIN_MODE] = settings.replayGainMode.name
+            prefs[Keys.AUDIO_ENHANCEMENT_MODE] = settings.audioEnhancementMode.name
             prefs[Keys.CROSSFADE_SECONDS] = settings.crossfadeSeconds.coerceIn(0, 10)
         }
     }

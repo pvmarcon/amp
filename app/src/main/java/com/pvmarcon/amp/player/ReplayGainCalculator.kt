@@ -8,11 +8,12 @@ import kotlin.math.pow
 object ReplayGainCalculator {
     const val MIN_VOLUME = 0.05f
     const val MAX_VOLUME = 1.0f
+    const val SPOTIFY_TARGET_PREAMP_DB = 4.0
 
     fun computeLinearVolume(
         info: ReplayGainInfo?,
         mode: ReplayGainMode,
-        preAmpDb: Double = 0.0
+        preAmpDb: Double = SPOTIFY_TARGET_PREAMP_DB
     ): Float {
         if (mode == ReplayGainMode.OFF || info == null) {
             return MAX_VOLUME

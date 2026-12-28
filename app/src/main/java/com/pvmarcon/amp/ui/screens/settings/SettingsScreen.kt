@@ -126,6 +126,7 @@ fun SettingsScreen(
                 onSelectWifiProfile = viewModel::updateWifiProfile,
                 onSelectCellularProfile = viewModel::updateCellularProfile,
                 onSelectDownloadProfile = viewModel::updateDownloadProfile,
+                onSelectAudioEnhancementMode = viewModel::setAudioEnhancementMode,
                 onSelectReplayGainMode = viewModel::updateReplayGainMode,
                 onSelectCrossfadeSeconds = viewModel::setCrossfadeSeconds
             )

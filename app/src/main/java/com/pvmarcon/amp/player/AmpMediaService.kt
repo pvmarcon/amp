@@ -12,6 +12,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.LibraryResult
@@ -24,6 +25,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.pvmarcon.amp.MainActivity
 import com.pvmarcon.amp.domain.model.Album
+import com.pvmarcon.amp.domain.model.AudioEnhancementMode
 import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.repository.LibraryRepository
@@ -34,7 +36,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
@@ -59,8 +63,13 @@ class AmpMediaService : MediaLibraryService() {
     @Inject
     lateinit var playbackSourceResolver: PlaybackSourceResolver
 
+    @Inject
+    lateinit var ampAudioEffectsController: AmpAudioEffectsController
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var mediaLibrarySession: MediaLibrarySession? = null
+    @Volatile
+    private var currentAudioEnhancementMode: AudioEnhancementMode = AudioEnhancementMode.DYNAMIC
 
     private val songCache = ConcurrentHashMap<String, Song>()
     private val searchResultsCache = ConcurrentHashMap<String, List<MediaItem>>()
@@ -267,7 +276,10 @@ class AmpMediaService : MediaLibraryService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
-        val player = ExoPlayer.Builder(this)
+        val renderersFactory = DefaultRenderersFactory(this)
+            .setEnableAudioFloatOutput(true)
+
+        val player = ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
@@ -275,6 +287,28 @@ class AmpMediaService : MediaLibraryService() {
             .apply {
                 pauseAtEndOfMediaItems = false
             }
+
+        player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+                    ampAudioEffectsController.attach(audioSessionId, currentAudioEnhancementMode)
+                }
+            }
+        })
+
+        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+            ampAudioEffectsController.attach(player.audioSessionId, currentAudioEnhancementMode)
+        }
+
+        serviceScope.launch {
+            serverRepository.streamQualitySettings
+                .map { it.audioEnhancementMode }
+                .distinctUntilChanged()
+                .collect { mode ->
+                    currentAudioEnhancementMode = mode
+                    ampAudioEffectsController.updateMode(mode)
+                }
+        }
 
         val sessionActivityIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -304,6 +338,7 @@ class AmpMediaService : MediaLibraryService() {
 
     override fun onDestroy() {
         serviceScope.cancel()
+        ampAudioEffectsController.release()
         mediaLibrarySession?.run {
             player.release()
             release()

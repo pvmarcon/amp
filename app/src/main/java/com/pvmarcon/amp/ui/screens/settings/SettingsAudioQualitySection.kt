@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.domain.model.AudioEnhancementMode
 import com.pvmarcon.amp.domain.model.ReplayGainMode
 import com.pvmarcon.amp.domain.model.StreamQualitySettings
 import com.pvmarcon.amp.domain.model.TranscodingProfile
@@ -64,6 +65,34 @@ private val QualityPresets: List<QualityPreset> = listOf(
     )
 )
 
+private data class AudioEnhancementOption(
+    val mode: AudioEnhancementMode,
+    val id: String,
+    val title: String,
+    val subtitle: String
+)
+
+private val AudioEnhancementOptions: List<AudioEnhancementOption> = listOf(
+    AudioEnhancementOption(
+        mode = AudioEnhancementMode.DYNAMIC,
+        id = "dynamic",
+        title = "Dinâmico",
+        subtitle = "Mais volume e nitidez sem distorção"
+    ),
+    AudioEnhancementOption(
+        mode = AudioEnhancementMode.NATURAL,
+        id = "natural",
+        title = "Natural",
+        subtitle = "Som original sem processamento"
+    ),
+    AudioEnhancementOption(
+        mode = AudioEnhancementMode.VOCAL_CLARITY,
+        id = "vocal_clarity",
+        title = "Vocais nítidos",
+        subtitle = "Destaque para vozes e instrumentos"
+    )
+)
+
 private data class ReplayGainOption(
     val mode: ReplayGainMode,
     val id: String,
@@ -98,6 +127,7 @@ internal fun SettingsAudioQualitySection(
     onSelectWifiProfile: (TranscodingProfile) -> Unit,
     onSelectCellularProfile: (TranscodingProfile) -> Unit,
     onSelectDownloadProfile: (TranscodingProfile) -> Unit,
+    onSelectAudioEnhancementMode: (AudioEnhancementMode) -> Unit,
     onSelectReplayGainMode: (ReplayGainMode) -> Unit,
     onSelectCrossfadeSeconds: (Int) -> Unit
 ) {
@@ -125,6 +155,13 @@ internal fun SettingsAudioQualitySection(
             selectedProfile = streamQuality.downloadProfile,
             onSelect = onSelectDownloadProfile,
             testTagPrefix = "settings_download"
+        )
+
+        HorizontalDivider(thickness = 0.5.dp, color = AmpColors.Hairline)
+
+        AudioEnhancementSelectorGroup(
+            selectedMode = streamQuality.audioEnhancementMode,
+            onSelect = onSelectAudioEnhancementMode
         )
 
         HorizontalDivider(thickness = 0.5.dp, color = AmpColors.Hairline)
@@ -170,6 +207,33 @@ private fun QualitySelectorGroup(
                 accentColor = dynamicColors.accent,
                 onClick = { onSelect(preset.profile) },
                 testTag = "${testTagPrefix}_${preset.id}"
+            )
+        }
+    }
+}
+
+@Composable
+private fun AudioEnhancementSelectorGroup(
+    selectedMode: AudioEnhancementMode,
+    onSelect: (AudioEnhancementMode) -> Unit
+) {
+    val dynamicColors = LocalDynamicAlbumColors.current
+
+    Column(verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)) {
+        Text(
+            text = "Perfil de áudio",
+            style = AmpTextStyles.Headline,
+            color = AmpColors.TextPrimary
+        )
+
+        AudioEnhancementOptions.forEach { option ->
+            SettingsRadioOptionRow(
+                title = option.title,
+                subtitle = option.subtitle,
+                isSelected = selectedMode == option.mode,
+                accentColor = dynamicColors.accent,
+                onClick = { onSelect(option.mode) },
+                testTag = "settings_audio_enhancement_${option.id}"
             )
         }
     }

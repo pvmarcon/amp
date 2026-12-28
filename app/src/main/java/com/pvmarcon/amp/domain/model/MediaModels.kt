@@ -38,6 +38,12 @@ enum class ReplayGainMode {
     ALBUM
 }
 
+enum class AudioEnhancementMode {
+    NATURAL,
+    DYNAMIC,
+    VOCAL_CLARITY
+}
+
 enum class NetworkType {
     WIFI,
     CELLULAR
@@ -65,7 +71,8 @@ data class StreamQualitySettings(
     val offlineOnlyMode: Boolean = false,
     val downloadWifiOnly: Boolean = true,
     val streamCacheLimitMb: Int = 1024,
-    val replayGainMode: ReplayGainMode = ReplayGainMode.TRACK,
+    val replayGainMode: ReplayGainMode = ReplayGainMode.OFF,
+    val audioEnhancementMode: AudioEnhancementMode = AudioEnhancementMode.DYNAMIC,
     val crossfadeSeconds: Int = 0
 )
 

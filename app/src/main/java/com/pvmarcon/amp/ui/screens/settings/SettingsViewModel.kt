@@ -3,6 +3,7 @@ package com.pvmarcon.amp.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pvmarcon.amp.domain.model.ActiveEndpointInfo
+import com.pvmarcon.amp.domain.model.AudioEnhancementMode
 import com.pvmarcon.amp.domain.model.ReplayGainMode
 import com.pvmarcon.amp.domain.model.ServerConfig
 import com.pvmarcon.amp.domain.model.StorageStats
@@ -149,6 +150,13 @@ class SettingsViewModel @Inject constructor(
     fun updateDownloadProfile(profile: TranscodingProfile) {
         viewModelScope.launch {
             val updated = streamQuality.value.copy(downloadProfile = profile)
+            serverRepository.updateStreamQuality(updated)
+        }
+    }
+
+    fun setAudioEnhancementMode(mode: AudioEnhancementMode) {
+        viewModelScope.launch {
+            val updated = streamQuality.value.copy(audioEnhancementMode = mode)
             serverRepository.updateStreamQuality(updated)
         }
     }
