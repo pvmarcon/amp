@@ -55,6 +55,7 @@ jobs:
         run: cargo binstall -y cargo-ndk
 
       - name: Build native Rust DSP library for Android
+        working-directory: rust/amp-dsp
         shell: bash
         run: |
           set -euo pipefail
@@ -80,8 +81,8 @@ jobs:
           cargo ndk \
             -t arm64-v8a \
             -t armeabi-v7a \
-            -o app/src/main/jniLibs \
-            build --manifest-path rust/amp-dsp/Cargo.toml --release
+            -o ../../app/src/main/jniLibs \
+            build --release
 
       - name: Ensure gradlew is executable
         run: chmod +x ./gradlew
