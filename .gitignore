@@ -29,3 +29,8 @@ hs_err_pid*
 CHANGES.md
 .changes/
 
+# Rust DSP crate build artifacts & compiled Android JNI binaries
+rust/amp-dsp/target/
+app/src/main/jniLibs/
+
+
