@@ -1,0 +1,202 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Semantic version to release (e.g. 0.1.0). Leave empty for 0.1.<run_number>.'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Sign & Publish Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute release version and monotonic versionCode
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            RAW_VERSION="${{ inputs.version_name }}"
+            if [[ -z "${RAW_VERSION}" ]]; then
+              VERSION_NAME="0.1.${GITHUB_RUN_NUMBER}"
+            else
+              VERSION_NAME="${RAW_VERSION#v}"
+            fi
+            TAG_NAME="v${VERSION_NAME}"
+          else
+            TAG_NAME="${GITHUB_REF_NAME}"
+            VERSION_NAME="${TAG_NAME#v}"
+          fi
+
+          # Strip optional pre-release/build metadata when parsing numeric semver components.
+          CORE_VERSION="${VERSION_NAME%%[-+]*}"
+          if [[ "${CORE_VERSION}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            MAJOR="${BASH_REMATCH[1]}"
+            MINOR="${BASH_REMATCH[2]}"
+            PATCH="${BASH_REMATCH[3]}"
+            # Strictly monotonic for increasing semver and always > 1:
+            # e.g. 0.0.1 -> 10, 0.1.0 -> 1000, 1.2.3 -> 102030.
+            VERSION_CODE=$(( 10#${MAJOR} * 100000 + 10#${MINOR} * 1000 + 10#${PATCH} * 10 ))
+            if (( VERSION_CODE < 10 )); then
+              VERSION_CODE=$(( 1000 + GITHUB_RUN_NUMBER ))
+            fi
+          else
+            VERSION_CODE=$(( 1000 + GITHUB_RUN_NUMBER ))
+          fi
+
+          echo "tag_name=${TAG_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "version_name=${VERSION_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "version_code=${VERSION_CODE}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved release: tag=${TAG_NAME}, versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}"
+
+      - name: Configure APK signing
+        id: signing
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p keystore
+
+          if [[ -n "${RELEASE_KEYSTORE_BASE64}" ]]; then
+            if [[ -z "${RELEASE_KEYSTORE_PASSWORD}" || -z "${RELEASE_KEY_ALIAS}" || -z "${RELEASE_KEY_PASSWORD}" ]]; then
+              echo "::error::RELEASE_KEYSTORE_BASE64 is set, but one or more of RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, or RELEASE_KEY_PASSWORD is missing."
+              exit 1
+            fi
+
+            printf '%s' "${RELEASE_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 --decode > keystore/release.jks
+
+            echo "AMP_KEYSTORE_PATH=${GITHUB_WORKSPACE}/keystore/release.jks" >> "${GITHUB_ENV}"
+            echo "AMP_KEYSTORE_PASSWORD=${RELEASE_KEYSTORE_PASSWORD}" >> "${GITHUB_ENV}"
+            echo "AMP_KEY_ALIAS=${RELEASE_KEY_ALIAS}" >> "${GITHUB_ENV}"
+            echo "AMP_KEY_PASSWORD=${RELEASE_KEY_PASSWORD}" >> "${GITHUB_ENV}"
+            echo "mode=release" >> "${GITHUB_OUTPUT}"
+            echo "Using permanent release keystore from GitHub Secrets."
+          else
+            DEV_KEYSTORE="${GITHUB_WORKSPACE}/keystore/dev-release.jks"
+            DEV_STORE_PASS="amp-dev-release-store"
+            DEV_KEY_ALIAS="amp-dev-release"
+            DEV_KEY_PASS="amp-dev-release-key"
+
+            if [[ -f "${DEV_KEYSTORE}" ]]; then
+              KEYSTORE_SOURCE="repository fallback keystore (keystore/dev-release.jks)"
+            else
+              keytool -genkeypair \
+                -v \
+                -keystore "${DEV_KEYSTORE}" \
+                -storetype PKCS12 \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -alias "${DEV_KEY_ALIAS}" \
+                -storepass "${DEV_STORE_PASS}" \
+                -keypass "${DEV_KEY_PASS}" \
+                -dname "CN=amp Dev Release, OU=Engineering, O=pvmarcon, L=BR, S=BR, C=BR"
+              KEYSTORE_SOURCE="generated fallback keystore (keystore/dev-release.jks)"
+            fi
+
+            echo "AMP_KEYSTORE_PATH=${DEV_KEYSTORE}" >> "${GITHUB_ENV}"
+            echo "AMP_KEYSTORE_PASSWORD=${DEV_STORE_PASS}" >> "${GITHUB_ENV}"
+            echo "AMP_KEY_ALIAS=${DEV_KEY_ALIAS}" >> "${GITHUB_ENV}"
+            echo "AMP_KEY_PASSWORD=${DEV_KEY_PASS}" >> "${GITHUB_ENV}"
+            echo "mode=fallback" >> "${GITHUB_OUTPUT}"
+
+            {
+              echo "### :warning: Release assinada com keystore de fallback"
+              echo ""
+              echo "O secret \`RELEASE_KEYSTORE_BASE64\` ainda não está configurado neste repositório."
+              echo "Este APK foi assinado usando **${KEYSTORE_SOURCE}**."
+              echo ""
+              echo "Para garantir atualizações in-place sem erro \`INSTALL_FAILED_UPDATE_INCOMPATIBLE\`, configure os 4 secrets permanentes (\`RELEASE_KEYSTORE_BASE64\`, \`RELEASE_KEYSTORE_PASSWORD\`, \`RELEASE_KEY_ALIAS\`, \`RELEASE_KEY_PASSWORD\`) seguindo [\`docs/SIGNING_AND_RELEASES.md\`](docs/SIGNING_AND_RELEASES.md)."
+            } >> "${GITHUB_STEP_SUMMARY}"
+
+            echo "::notice::RELEASE_KEYSTORE_BASE64 not configured. Falling back to ${KEYSTORE_SOURCE}. See docs/SIGNING_AND_RELEASES.md."
+          fi
+
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Assemble signed release APK
+        run: |
+          ./gradlew assembleRelease \
+            -PampVersionCode=${{ steps.version.outputs.version_code }} \
+            -PampVersionName=${{ steps.version.outputs.version_name }} \
+            --stacktrace
+
+      - name: Prepare release artifacts and SHA-256 checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION_NAME="${{ steps.version.outputs.version_name }}"
+          APK_SOURCE="$(find app/build/outputs/apk/release -maxdepth 2 -type f -name '*.apk' ! -name '*-unsigned.apk' | head -n 1)"
+
+          if [[ -z "${APK_SOURCE}" ]]; then
+            echo "::error::No signed release APK found under app/build/outputs/apk/release/."
+            ls -la app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+
+          mkdir -p dist
+          APK_NAME="amp-${VERSION_NAME}.apk"
+          cp "${APK_SOURCE}" "dist/${APK_NAME}"
+
+          (
+            cd dist
+            sha256sum "${APK_NAME}" > "${APK_NAME}.sha256"
+            cat "${APK_NAME}.sha256"
+          )
+
+      - name: Upload release APK and checksum as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: amp-release-${{ steps.version.outputs.version_name }}
+          path: |
+            dist/amp-${{ steps.version.outputs.version_name }}.apk
+            dist/amp-${{ steps.version.outputs.version_name }}.apk.sha256
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          name: amp ${{ steps.version.outputs.tag_name }}
+          generate_release_notes: true
+          files: |
+            dist/amp-${{ steps.version.outputs.version_name }}.apk
+            dist/amp-${{ steps.version.outputs.version_name }}.apk.sha256
+
+      - name: Clean up temporary keystore files
+        if: always()
+        shell: bash
+        run: rm -f keystore/release.jks
