@@ -3,7 +3,7 @@ package com.pvmarcon.amp.data.di
 import com.pvmarcon.amp.data.repository.DefaultPlaybackSourceResolver
 import com.pvmarcon.amp.data.repository.LibraryRepositoryImpl
 import com.pvmarcon.amp.data.repository.LyricsRepositoryImpl
-import com.pvmarcon.amp.data.repository.NoOpOfflineRepository
+import com.pvmarcon.amp.data.repository.OfflineRepositoryImpl
 import com.pvmarcon.amp.data.repository.ServerRepositoryImpl
 import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.LyricsRepository
@@ -47,6 +47,6 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindOfflineRepository(
-        impl: NoOpOfflineRepository
+        impl: OfflineRepositoryImpl
     ): OfflineRepository
 }

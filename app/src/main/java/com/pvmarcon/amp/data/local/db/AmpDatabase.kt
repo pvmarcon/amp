@@ -6,16 +6,18 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         SongEntity::class,
+        LyricsEntity::class,
         AlbumEntity::class,
         ArtistEntity::class,
         PlaylistEntity::class,
         GenreEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AmpDatabase : RoomDatabase() {
     abstract fun songDao(): SongDao
+    abstract fun lyricsDao(): LyricsDao
     abstract fun albumDao(): AlbumDao
     abstract fun artistDao(): ArtistDao
     abstract fun playlistDao(): PlaylistDao

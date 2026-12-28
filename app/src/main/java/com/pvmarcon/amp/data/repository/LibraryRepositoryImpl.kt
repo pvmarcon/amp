@@ -27,6 +27,7 @@ import com.pvmarcon.amp.domain.model.SearchResults
 import com.pvmarcon.amp.domain.model.ServerConfig
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.repository.LibraryRepository
+import com.pvmarcon.amp.domain.repository.ServerRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -36,12 +37,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -55,12 +58,14 @@ class LibraryRepositoryImpl internal constructor(
     private val artistDao: ArtistDao,
     private val playlistDao: PlaylistDao,
     private val genreDao: GenreDao,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val resolveBaseUrl: suspend (ServerConfig) -> String = { it.baseUrl }
 ) : LibraryRepository {
 
     @Inject
     constructor(
         userPreferencesStore: UserPreferencesStore,
+        serverRepository: ServerRepository,
         subsonicApi: SubsonicApi,
         songDao: SongDao,
         albumDao: AlbumDao,
@@ -75,10 +80,12 @@ class LibraryRepositoryImpl internal constructor(
         artistDao = artistDao,
         playlistDao = playlistDao,
         genreDao = genreDao,
-        ioDispatcher = Dispatchers.IO
+        ioDispatcher = Dispatchers.IO,
+        resolveBaseUrl = { config -> serverRepository.resolveActiveBaseUrl() ?: config.baseUrl }
     )
 
     private val demoStarredOverrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    private val demoPlaylists = MutableStateFlow<List<Playlist>>(DemoCatalog.playlists)
     private val syncDiagnostic = MutableStateFlow<LibrarySyncDiagnostic?>(null)
 
     override fun observeSyncDiagnostic(): Flow<LibrarySyncDiagnostic?> = syncDiagnostic.asStateFlow()
@@ -161,11 +168,25 @@ class LibraryRepositoryImpl internal constructor(
         }
     }
 
-    override fun observePlaylists(): Flow<List<Playlist>> {
+    override fun observeFavorites(): Flow<List<Song>> {
         return serverConfigFlow.flatMapLatest { config ->
             if (config?.isDemoMode == true) {
                 demoStarredOverrides.map { overrides ->
-                    DemoCatalog.playlists.map { playlist ->
+                    DemoCatalog.songs
+                        .map { it.applyDemoStar(overrides) }
+                        .filter { it.isStarred }
+                }
+            } else {
+                songDao.observeStarred().map { list -> list.map { it.toDomain() } }
+            }
+        }
+    }
+
+    override fun observePlaylists(): Flow<List<Playlist>> {
+        return serverConfigFlow.flatMapLatest { config ->
+            if (config?.isDemoMode == true) {
+                combine(demoPlaylists, demoStarredOverrides) { playlists, overrides ->
+                    playlists.map { playlist ->
                         playlist.copy(songs = playlist.songs.map { it.applyDemoStar(overrides) })
                     }
                 }
@@ -186,13 +207,15 @@ class LibraryRepositoryImpl internal constructor(
     }
 
     override suspend fun syncLibrary(): Result<Unit> = withContext(ioDispatcher) {
-        val config = serverConfigFlow.first()
+        val rawConfig = serverConfigFlow.first()
             ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
 
-        if (config.isDemoMode) {
+        if (rawConfig.isDemoMode) {
             syncDiagnostic.value = null
             return@withContext Result.success(Unit)
         }
+
+        val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
 
         runCatchingNonCancellation {
             coroutineScope {
@@ -209,9 +232,10 @@ class LibraryRepositoryImpl internal constructor(
                 // Step 2 (Attempt 1): Artists
                 val artistsPrimaryDeferred = async { runCatchingNonCancellation { fetchArtists(config) } }
 
-                // Step 3: Playlists & Genres (isolated so code 70 never cancels albums/artists)
+                // Step 3: Playlists, Genres & Starred (isolated so code 70 never cancels albums/artists)
                 val playlistsDeferred = async { runCatchingNonCancellation { fetchPlaylists(config) } }
                 val genresDeferred = async { runCatchingNonCancellation { fetchGenres(config) } }
+                val starredSongsDeferred = async { runCatchingNonCancellation { fetchStarredSongs(config) } }
 
                 val pingResult = pingDeferred.await()
                 val musicFoldersResult = musicFoldersDeferred.await()
@@ -222,6 +246,7 @@ class LibraryRepositoryImpl internal constructor(
                 val artistsPrimaryResult = artistsPrimaryDeferred.await()
                 val playlistsResult = playlistsDeferred.await()
                 val genresResult = genresDeferred.await()
+                val starredSongsResult = starredSongsDeferred.await()
 
                 val pingResponse = pingResult.getOrNull()
                 val pingOk = pingResponse?.isOk == true
@@ -309,6 +334,10 @@ class LibraryRepositoryImpl internal constructor(
                 if (genresResult.isSuccess) {
                     genreDao.replaceAll(genresResult.getOrDefault(emptyList()).map { it.toEntity() })
                 }
+                val starredSongs = starredSongsResult.getOrDefault(emptyList())
+                if (starredSongs.isNotEmpty()) {
+                    upsertSongsPreservingDownloads(starredSongs.map { it.copy(isStarred = true) })
+                }
 
                 // Step 5: Clear diagnostic state
                 val usedFallback = (primaryArtistsFailed || primaryArtists.isEmpty()) && hasLibraryData
@@ -335,16 +364,18 @@ class LibraryRepositoryImpl internal constructor(
     }
 
     override suspend fun getAlbumDetail(albumId: String): Result<Album> = withContext(ioDispatcher) {
-        val config = serverConfigFlow.first()
+        val rawConfig = serverConfigFlow.first()
             ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
 
-        if (config.isDemoMode) {
+        if (rawConfig.isDemoMode) {
             val overrides = demoStarredOverrides.value
             val album = DemoCatalog.albums.firstOrNull { it.id == albumId }
                 ?.applyDemoStars(overrides)
                 ?: return@withContext Result.failure(NoSuchElementException("Álbum não encontrado."))
             return@withContext Result.success(album)
         }
+
+        val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
 
         val remoteResult = runCatchingNonCancellation {
             val envelope = subsonicApi.getAlbum(
@@ -373,16 +404,18 @@ class LibraryRepositoryImpl internal constructor(
     }
 
     override suspend fun getArtistDetail(artistId: String): Result<Artist> = withContext(ioDispatcher) {
-        val config = serverConfigFlow.first()
+        val rawConfig = serverConfigFlow.first()
             ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
 
-        if (config.isDemoMode) {
+        if (rawConfig.isDemoMode) {
             val overrides = demoStarredOverrides.value
             val artist = DemoCatalog.artists.firstOrNull { it.id == artistId }?.let { found ->
                 found.copy(albums = found.albums.map { it.applyDemoStars(overrides) })
             } ?: return@withContext Result.failure(NoSuchElementException("Artista não encontrado."))
             return@withContext Result.success(artist)
         }
+
+        val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
 
         val remoteResult = runCatchingNonCancellation {
             val envelope = subsonicApi.getArtist(
@@ -419,16 +452,18 @@ class LibraryRepositoryImpl internal constructor(
     }
 
     override suspend fun getPlaylistDetail(playlistId: String): Result<Playlist> = withContext(ioDispatcher) {
-        val config = serverConfigFlow.first()
+        val rawConfig = serverConfigFlow.first()
             ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
 
-        if (config.isDemoMode) {
+        if (rawConfig.isDemoMode) {
             val overrides = demoStarredOverrides.value
-            val playlist = DemoCatalog.playlists.firstOrNull { it.id == playlistId }?.let { found ->
+            val playlist = demoPlaylists.value.firstOrNull { it.id == playlistId }?.let { found ->
                 found.copy(songs = found.songs.map { it.applyDemoStar(overrides) })
             } ?: return@withContext Result.failure(NoSuchElementException("Playlist não encontrada."))
             return@withContext Result.success(playlist)
         }
+
+        val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
 
         val remoteResult = runCatchingNonCancellation {
             val envelope = subsonicApi.getPlaylist(
@@ -442,6 +477,7 @@ class LibraryRepositoryImpl internal constructor(
             }
             val playlist = response.playlist.toDomain()
             upsertSongsPreservingDownloads(playlist.songs)
+            playlistDao.upsertAll(listOf(playlist.toEntity()))
             playlist
         }
 
@@ -455,16 +491,314 @@ class LibraryRepositoryImpl internal constructor(
         }
     }
 
+    override suspend fun createPlaylist(name: String, songIds: List<String>): Result<Playlist> =
+        withContext(ioDispatcher) {
+            val trimmedName = name.trim()
+            if (trimmedName.isEmpty()) {
+                return@withContext Result.failure(IllegalArgumentException("Informe um nome para a playlist."))
+            }
+
+            val rawConfig = serverConfigFlow.first()
+                ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
+
+            if (rawConfig.isDemoMode) {
+                val overrides = demoStarredOverrides.value
+                val songMap = DemoCatalog.songs.associateBy { it.id }
+                val songs = songIds.mapNotNull { id -> songMap[id]?.applyDemoStar(overrides) }
+                val created = Playlist(
+                    id = "demo-pl-${UUID.randomUUID().toString().take(8)}",
+                    name = trimmedName,
+                    comment = null,
+                    songCount = songs.size,
+                    durationSeconds = songs.sumOf { it.durationSeconds },
+                    coverArtId = songs.firstOrNull()?.coverArtId,
+                    isSmart = false,
+                    songs = songs
+                )
+                demoPlaylists.update { current -> current + created }
+                return@withContext Result.success(created)
+            }
+
+            val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
+
+            runCatchingNonCancellation {
+                val envelope = subsonicApi.createPlaylist(
+                    url = SubsonicAuth.endpointUrl(config.baseUrl, "createPlaylist"),
+                    auth = SubsonicAuth.buildAuthQueryMap(config),
+                    name = trimmedName,
+                    songIds = songIds
+                )
+                val response = envelope.response
+                if (!response.isOk) {
+                    throw response.toApiException("Erro ao criar playlist.")
+                }
+
+                val returned = response.playlist?.toDomain()
+                if (returned != null) {
+                    upsertSongsPreservingDownloads(returned.songs)
+                    playlistDao.upsertAll(listOf(returned.toEntity()))
+                    returned
+                } else {
+                    val refreshed = fetchPlaylists(config)
+                    playlistDao.replaceAll(refreshed.map { it.toEntity() })
+                    refreshed.lastOrNull { it.name.equals(trimmedName, ignoreCase = true) }
+                        ?: Playlist(
+                            id = UUID.randomUUID().toString(),
+                            name = trimmedName,
+                            songCount = songIds.size,
+                            durationSeconds = 0,
+                            coverArtId = null
+                        )
+                }
+            }
+        }
+
+    override suspend fun renamePlaylist(playlistId: String, newName: String): Result<Unit> =
+        withContext(ioDispatcher) {
+            val trimmedName = newName.trim()
+            if (trimmedName.isEmpty()) {
+                return@withContext Result.failure(IllegalArgumentException("Informe um nome válido para a playlist."))
+            }
+
+            val rawConfig = serverConfigFlow.first()
+                ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
+
+            if (rawConfig.isDemoMode) {
+                val exists = demoPlaylists.value.any { it.id == playlistId }
+                if (!exists) {
+                    return@withContext Result.failure(NoSuchElementException("Playlist não encontrada."))
+                }
+                demoPlaylists.update { current ->
+                    current.map { playlist ->
+                        if (playlist.id == playlistId) playlist.copy(name = trimmedName) else playlist
+                    }
+                }
+                return@withContext Result.success(Unit)
+            }
+
+            val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
+
+            runCatchingNonCancellation {
+                val envelope = subsonicApi.updatePlaylist(
+                    url = SubsonicAuth.endpointUrl(config.baseUrl, "updatePlaylist"),
+                    auth = SubsonicAuth.buildAuthQueryMap(config),
+                    playlistId = playlistId,
+                    name = trimmedName
+                )
+                if (!envelope.response.isOk) {
+                    throw envelope.response.toApiException("Erro ao renomear playlist.")
+                }
+                val existing = playlistDao.getById(playlistId)
+                if (existing != null) {
+                    playlistDao.upsertAll(listOf(existing.copy(name = trimmedName)))
+                } else {
+                    val refreshed = runCatchingNonCancellation { fetchPlaylists(config) }.getOrNull()
+                    if (refreshed != null) {
+                        playlistDao.replaceAll(refreshed.map { it.toEntity() })
+                    }
+                }
+            }
+        }
+
+    override suspend fun deletePlaylist(playlistId: String): Result<Unit> =
+        withContext(ioDispatcher) {
+            val rawConfig = serverConfigFlow.first()
+                ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
+
+            if (rawConfig.isDemoMode) {
+                val exists = demoPlaylists.value.any { it.id == playlistId }
+                if (!exists) {
+                    return@withContext Result.failure(NoSuchElementException("Playlist não encontrada."))
+                }
+                demoPlaylists.update { current -> current.filterNot { it.id == playlistId } }
+                return@withContext Result.success(Unit)
+            }
+
+            val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
+
+            runCatchingNonCancellation {
+                val envelope = subsonicApi.deletePlaylist(
+                    url = SubsonicAuth.endpointUrl(config.baseUrl, "deletePlaylist"),
+                    auth = SubsonicAuth.buildAuthQueryMap(config),
+                    id = playlistId
+                )
+                if (!envelope.response.isOk) {
+                    throw envelope.response.toApiException("Erro ao excluir playlist.")
+                }
+                playlistDao.deleteById(playlistId)
+            }
+        }
+
+    override suspend fun addSongsToPlaylist(playlistId: String, songIds: List<String>): Result<Unit> =
+        withContext(ioDispatcher) {
+            val cleanIds = songIds.filter { it.isNotBlank() }
+            if (cleanIds.isEmpty()) {
+                return@withContext Result.success(Unit)
+            }
+
+            val rawConfig = serverConfigFlow.first()
+                ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
+
+            if (rawConfig.isDemoMode) {
+                val exists = demoPlaylists.value.any { it.id == playlistId }
+                if (!exists) {
+                    return@withContext Result.failure(NoSuchElementException("Playlist não encontrada."))
+                }
+                val overrides = demoStarredOverrides.value
+                val songMap = DemoCatalog.songs.associateBy { it.id }
+                val songsToAdd = cleanIds.mapNotNull { id -> songMap[id]?.applyDemoStar(overrides) }
+                demoPlaylists.update { current ->
+                    current.map { playlist ->
+                        if (playlist.id == playlistId) {
+                            val updatedSongs = playlist.songs + songsToAdd
+                            playlist.copy(
+                                songs = updatedSongs,
+                                songCount = updatedSongs.size,
+                                durationSeconds = updatedSongs.sumOf { it.durationSeconds },
+                                coverArtId = playlist.coverArtId ?: updatedSongs.firstOrNull()?.coverArtId
+                            )
+                        } else {
+                            playlist
+                        }
+                    }
+                }
+                return@withContext Result.success(Unit)
+            }
+
+            val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
+
+            runCatchingNonCancellation {
+                val envelope = subsonicApi.updatePlaylist(
+                    url = SubsonicAuth.endpointUrl(config.baseUrl, "updatePlaylist"),
+                    auth = SubsonicAuth.buildAuthQueryMap(config),
+                    playlistId = playlistId,
+                    songIdsToAdd = cleanIds
+                )
+                if (!envelope.response.isOk) {
+                    throw envelope.response.toApiException("Erro ao adicionar faixas à playlist.")
+                }
+                refreshSinglePlaylistInRoom(config, playlistId)
+            }
+        }
+
+    override suspend fun removeSongFromPlaylist(playlistId: String, songIndex: Int): Result<Unit> =
+        withContext(ioDispatcher) {
+            if (songIndex < 0) {
+                return@withContext Result.failure(IndexOutOfBoundsException("Índice de faixa inválido."))
+            }
+
+            val rawConfig = serverConfigFlow.first()
+                ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
+
+            if (rawConfig.isDemoMode) {
+                val target = demoPlaylists.value.firstOrNull { it.id == playlistId }
+                    ?: return@withContext Result.failure(NoSuchElementException("Playlist não encontrada."))
+                if (songIndex !in target.songs.indices) {
+                    return@withContext Result.failure(IndexOutOfBoundsException("Índice de faixa inválido."))
+                }
+                demoPlaylists.update { current ->
+                    current.map { playlist ->
+                        if (playlist.id == playlistId) {
+                            val updatedSongs = playlist.songs.filterIndexed { index, _ -> index != songIndex }
+                            playlist.copy(
+                                songs = updatedSongs,
+                                songCount = updatedSongs.size,
+                                durationSeconds = updatedSongs.sumOf { it.durationSeconds },
+                                coverArtId = updatedSongs.firstOrNull()?.coverArtId
+                            )
+                        } else {
+                            playlist
+                        }
+                    }
+                }
+                return@withContext Result.success(Unit)
+            }
+
+            val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
+
+            runCatchingNonCancellation {
+                val envelope = subsonicApi.updatePlaylist(
+                    url = SubsonicAuth.endpointUrl(config.baseUrl, "updatePlaylist"),
+                    auth = SubsonicAuth.buildAuthQueryMap(config),
+                    playlistId = playlistId,
+                    songIndicesToRemove = listOf(songIndex)
+                )
+                if (!envelope.response.isOk) {
+                    throw envelope.response.toApiException("Erro ao remover faixa da playlist.")
+                }
+                refreshSinglePlaylistInRoom(config, playlistId)
+            }
+        }
+
+    override suspend fun getSimilarSongs(songId: String, count: Int): Result<List<Song>> =
+        withContext(ioDispatcher) {
+            val safeCount = count.coerceAtLeast(1)
+            val rawConfig = serverConfigFlow.first()
+                ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
+
+            if (rawConfig.isDemoMode) {
+                val overrides = demoStarredOverrides.value
+                val catalog = DemoCatalog.songs.map { it.applyDemoStar(overrides) }
+                val mix = buildLocalSimilarMix(
+                    seedSongId = songId,
+                    candidates = catalog,
+                    count = safeCount
+                )
+                return@withContext Result.success(mix)
+            }
+
+            val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
+
+            val remoteResult = runCatchingNonCancellation {
+                val envelope = subsonicApi.getSimilarSongs2(
+                    url = SubsonicAuth.endpointUrl(config.baseUrl, "getSimilarSongs2"),
+                    auth = SubsonicAuth.buildAuthQueryMap(config),
+                    id = songId,
+                    count = safeCount
+                )
+                val response = envelope.response
+                if (!response.isOk) {
+                    throw response.toApiException("Erro ao carregar músicas similares.")
+                }
+                val songs = response.similarSongs2?.song.orEmpty().map { it.toDomain() }
+                if (songs.isNotEmpty()) {
+                    upsertSongsPreservingDownloads(songs)
+                }
+                songs
+            }
+
+            val remoteSongs = remoteResult.getOrNull().orEmpty()
+            if (remoteSongs.isNotEmpty()) {
+                return@withContext Result.success(remoteSongs)
+            }
+
+            val localSongs = songDao.observeAll().first().map { it.toDomain() }
+            if (localSongs.isNotEmpty()) {
+                val fallbackMix = buildLocalSimilarMix(
+                    seedSongId = songId,
+                    candidates = localSongs,
+                    count = safeCount
+                )
+                return@withContext Result.success(fallbackMix)
+            }
+
+            if (remoteResult.isSuccess) {
+                Result.success(emptyList())
+            } else {
+                remoteResult
+            }
+        }
+
     override suspend fun search(query: String): Result<SearchResults> = withContext(ioDispatcher) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
             return@withContext Result.success(SearchResults())
         }
 
-        val config = serverConfigFlow.first()
+        val rawConfig = serverConfigFlow.first()
             ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
 
-        if (config.isDemoMode) {
+        if (rawConfig.isDemoMode) {
             val overrides = demoStarredOverrides.value
             val matchedArtists = DemoCatalog.artists.filter {
                 it.name.contains(trimmed, ignoreCase = true)
@@ -493,6 +827,8 @@ class LibraryRepositoryImpl internal constructor(
                 )
             )
         }
+
+        val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
 
         val remoteResult = runCatchingNonCancellation {
             val envelope = subsonicApi.search3(
@@ -526,13 +862,15 @@ class LibraryRepositoryImpl internal constructor(
     override suspend fun toggleStar(songId: String, currentlyStarred: Boolean): Result<Boolean> =
         withContext(ioDispatcher) {
             val newStarred = !currentlyStarred
-            val config = serverConfigFlow.first()
+            val rawConfig = serverConfigFlow.first()
                 ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
 
-            if (config.isDemoMode) {
+            if (rawConfig.isDemoMode) {
                 demoStarredOverrides.update { current -> current + (songId to newStarred) }
                 return@withContext Result.success(newStarred)
             }
+
+            val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
 
             runCatchingNonCancellation {
                 val endpoint = if (newStarred) "star" else "unstar"
@@ -553,12 +891,14 @@ class LibraryRepositoryImpl internal constructor(
 
     override suspend fun scrobble(songId: String, submission: Boolean): Result<Unit> =
         withContext(ioDispatcher) {
-            val config = serverConfigFlow.first()
+            val rawConfig = serverConfigFlow.first()
                 ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
 
-            if (config.isDemoMode) {
+            if (rawConfig.isDemoMode) {
                 return@withContext Result.success(Unit)
             }
+
+            val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
 
             runCatchingNonCancellation {
                 val envelope = subsonicApi.scrobble(
@@ -572,6 +912,56 @@ class LibraryRepositoryImpl internal constructor(
                 }
             }
         }
+
+    private suspend fun refreshSinglePlaylistInRoom(config: ServerConfig, playlistId: String) {
+        val refreshed = runCatchingNonCancellation {
+            val envelope = subsonicApi.getPlaylist(
+                url = SubsonicAuth.endpointUrl(config.baseUrl, "getPlaylist"),
+                auth = SubsonicAuth.buildAuthQueryMap(config),
+                id = playlistId
+            )
+            if (envelope.response.isOk) envelope.response.playlist?.toDomain() else null
+        }.getOrNull()
+
+        if (refreshed != null) {
+            upsertSongsPreservingDownloads(refreshed.songs)
+            playlistDao.upsertAll(listOf(refreshed.toEntity()))
+        }
+    }
+
+    private fun buildLocalSimilarMix(
+        seedSongId: String,
+        candidates: List<Song>,
+        count: Int
+    ): List<Song> {
+        val seed = candidates.firstOrNull { it.id == seedSongId }
+        val pool = candidates.filterNot { it.id == seedSongId }
+        if (pool.isEmpty()) return emptyList()
+
+        val sameGenreAndArtist = mutableListOf<Song>()
+        val sameGenre = mutableListOf<Song>()
+        val sameArtist = mutableListOf<Song>()
+        val others = mutableListOf<Song>()
+
+        pool.forEach { song ->
+            val matchesGenre = !seed?.genre.isNullOrBlank() &&
+                song.genre.equals(seed?.genre, ignoreCase = true)
+            val matchesArtist = seed != null && (
+                (!seed.artistId.isNullOrBlank() && song.artistId == seed.artistId) ||
+                    song.artist.equals(seed.artist, ignoreCase = true)
+                )
+
+            when {
+                matchesGenre && matchesArtist -> sameGenreAndArtist += song
+                matchesGenre -> sameGenre += song
+                matchesArtist -> sameArtist += song
+                else -> others += song
+            }
+        }
+
+        val ordered = sameGenre + sameGenreAndArtist + sameArtist + others
+        return ordered.distinctBy { it.id }.take(count)
+    }
 
     private suspend fun fetchPing(config: ServerConfig): SubsonicResponseDto {
         val envelope = subsonicApi.ping(
@@ -695,6 +1085,17 @@ class LibraryRepositoryImpl internal constructor(
         return envelope.response.genres?.genre.orEmpty()
             .filter { it.value.isNotBlank() }
             .map { it.toDomain() }
+    }
+
+    private suspend fun fetchStarredSongs(config: ServerConfig): List<Song> {
+        val envelope = subsonicApi.getStarred2(
+            url = SubsonicAuth.endpointUrl(config.baseUrl, "getStarred2"),
+            auth = SubsonicAuth.buildAuthQueryMap(config)
+        )
+        if (!envelope.response.isOk) {
+            throw envelope.response.toApiException("Erro ao buscar favoritos.")
+        }
+        return envelope.response.starred2?.song.orEmpty().map { it.toDomain() }
     }
 
     private fun deriveArtistsFromAlbums(albums: Collection<AlbumDto>): List<Artist> {

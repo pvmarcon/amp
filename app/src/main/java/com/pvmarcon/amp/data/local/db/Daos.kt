@@ -15,6 +15,15 @@ interface SongDao {
     @Query("SELECT * FROM songs WHERE albumId = :albumId ORDER BY discNumber ASC, trackNumber ASC, title COLLATE NOCASE ASC")
     fun observeByAlbumId(albumId: String): Flow<List<SongEntity>>
 
+    @Query("SELECT * FROM songs WHERE isStarred = 1 ORDER BY title COLLATE NOCASE ASC")
+    fun observeStarred(): Flow<List<SongEntity>>
+
+    @Query("SELECT * FROM songs WHERE downloadStatus = 'DOWNLOADED' ORDER BY downloadedAt DESC, title COLLATE NOCASE ASC")
+    fun observeDownloaded(): Flow<List<SongEntity>>
+
+    @Query("SELECT downloadStatus FROM songs WHERE id = :songId LIMIT 1")
+    fun observeDownloadStatus(songId: String): Flow<String?>
+
     @Query("SELECT * FROM songs WHERE id = :songId LIMIT 1")
     fun observeById(songId: String): Flow<SongEntity?>
 
@@ -53,7 +62,23 @@ interface SongDao {
         downloadedAt: Long?
     )
 
+    @Query("UPDATE songs SET downloadStatus = 'NOT_DOWNLOADED', localPath = NULL, downloadedAt = NULL")
+    suspend fun clearAllDownloads()
+
     @Query("DELETE FROM songs")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface LyricsDao {
+
+    @Query("SELECT * FROM lyrics WHERE songId = :songId LIMIT 1")
+    suspend fun getBySongId(songId: String): LyricsEntity?
+
+    @Upsert
+    suspend fun upsert(lyrics: LyricsEntity)
+
+    @Query("DELETE FROM lyrics")
     suspend fun deleteAll()
 }
 
@@ -139,6 +164,9 @@ interface PlaylistDao {
 
     @Upsert
     suspend fun upsertAll(playlists: List<PlaylistEntity>)
+
+    @Query("DELETE FROM playlists WHERE id = :playlistId")
+    suspend fun deleteById(playlistId: String)
 
     @Query("DELETE FROM playlists")
     suspend fun deleteAll()

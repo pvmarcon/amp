@@ -6,6 +6,7 @@ import com.pvmarcon.amp.data.local.db.AlbumDao
 import com.pvmarcon.amp.data.local.db.AmpDatabase
 import com.pvmarcon.amp.data.local.db.ArtistDao
 import com.pvmarcon.amp.data.local.db.GenreDao
+import com.pvmarcon.amp.data.local.db.LyricsDao
 import com.pvmarcon.amp.data.local.db.PlaylistDao
 import com.pvmarcon.amp.data.local.db.SongDao
 import dagger.Module
@@ -35,6 +36,9 @@ object DatabaseModule {
 
     @Provides
     fun provideSongDao(database: AmpDatabase): SongDao = database.songDao()
+
+    @Provides
+    fun provideLyricsDao(database: AmpDatabase): LyricsDao = database.lyricsDao()
 
     @Provides
     fun provideAlbumDao(database: AmpDatabase): AlbumDao = database.albumDao()

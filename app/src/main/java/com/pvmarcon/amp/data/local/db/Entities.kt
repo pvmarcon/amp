@@ -8,6 +8,7 @@ import com.pvmarcon.amp.domain.model.AudioQualityInfo
 import com.pvmarcon.amp.domain.model.DownloadStatus
 import com.pvmarcon.amp.domain.model.Genre
 import com.pvmarcon.amp.domain.model.Playlist
+import com.pvmarcon.amp.domain.model.ReplayGainInfo
 import com.pvmarcon.amp.domain.model.Song
 
 @Entity(tableName = "songs")
@@ -30,10 +31,23 @@ data class SongEntity(
     val bitRateKbps: Int? = null,
     val sampleRateHz: Int? = null,
     val bitDepth: Int? = null,
+    val trackGainDb: Double? = null,
+    val albumGainDb: Double? = null,
+    val trackPeak: Double? = null,
+    val albumPeak: Double? = null,
     // Phase 3 offline extensibility hooks
     val downloadStatus: String = DownloadStatus.NOT_DOWNLOADED.name,
     val localPath: String? = null,
     val downloadedAt: Long? = null
+)
+
+@Entity(tableName = "lyrics")
+data class LyricsEntity(
+    @PrimaryKey val songId: String,
+    val isSynced: Boolean,
+    val rawLinesJson: String,
+    val source: String?,
+    val cachedAt: Long
 )
 
 @Entity(tableName = "albums")
@@ -83,6 +97,18 @@ data class GenreEntity(
 fun SongEntity.toDomain(): Song {
     val parsedStatus = runCatching { DownloadStatus.valueOf(downloadStatus) }
         .getOrDefault(DownloadStatus.NOT_DOWNLOADED)
+    val replayGain = if (
+        trackGainDb != null || albumGainDb != null || trackPeak != null || albumPeak != null
+    ) {
+        ReplayGainInfo(
+            trackGainDb = trackGainDb,
+            albumGainDb = albumGainDb,
+            trackPeak = trackPeak,
+            albumPeak = albumPeak
+        )
+    } else {
+        null
+    }
     return Song(
         id = id,
         title = title,
@@ -104,6 +130,7 @@ fun SongEntity.toDomain(): Song {
             sampleRateHz = sampleRateHz,
             bitDepth = bitDepth
         ),
+        replayGain = replayGain,
         downloadStatus = parsedStatus,
         localPath = localPath
     )
@@ -129,6 +156,10 @@ fun Song.toEntity(existing: SongEntity? = null): SongEntity {
         bitRateKbps = quality.bitRateKbps,
         sampleRateHz = quality.sampleRateHz,
         bitDepth = quality.bitDepth,
+        trackGainDb = replayGain?.trackGainDb ?: existing?.trackGainDb,
+        albumGainDb = replayGain?.albumGainDb ?: existing?.albumGainDb,
+        trackPeak = replayGain?.trackPeak ?: existing?.trackPeak,
+        albumPeak = replayGain?.albumPeak ?: existing?.albumPeak,
         downloadStatus = existing?.downloadStatus ?: downloadStatus.name,
         localPath = existing?.localPath ?: localPath,
         downloadedAt = existing?.downloadedAt

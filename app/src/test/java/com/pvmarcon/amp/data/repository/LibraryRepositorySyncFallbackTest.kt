@@ -315,6 +315,12 @@ class LibraryRepositorySyncFallbackTest {
         override fun observeAll(): Flow<List<SongEntity>> = items
         override fun observeByAlbumId(albumId: String): Flow<List<SongEntity>> =
             items.map { list -> list.filter { it.albumId == albumId } }
+        override fun observeStarred(): Flow<List<SongEntity>> =
+            items.map { list -> list.filter { it.isStarred } }
+        override fun observeDownloaded(): Flow<List<SongEntity>> =
+            items.map { list -> list.filter { it.downloadStatus == "DOWNLOADED" } }
+        override fun observeDownloadStatus(songId: String): Flow<String?> =
+            items.map { list -> list.firstOrNull { it.id == songId }?.downloadStatus }
         override fun observeById(songId: String): Flow<SongEntity?> =
             items.map { list -> list.firstOrNull { it.id == songId } }
         override suspend fun getById(songId: String): SongEntity? =
@@ -346,6 +352,11 @@ class LibraryRepositorySyncFallbackTest {
             items.value = items.value.map {
                 if (it.id == songId) it.copy(downloadStatus = status, localPath = localPath, downloadedAt = downloadedAt)
                 else it
+            }
+        }
+        override suspend fun clearAllDownloads() {
+            items.value = items.value.map {
+                it.copy(downloadStatus = "NOT_DOWNLOADED", localPath = null, downloadedAt = null)
             }
         }
         override suspend fun deleteAll() {
@@ -406,6 +417,9 @@ class LibraryRepositorySyncFallbackTest {
             val map = items.value.associateBy { it.id }.toMutableMap()
             playlists.forEach { map[it.id] = it }
             items.value = map.values.toList()
+        }
+        override suspend fun deleteById(playlistId: String) {
+            items.value = items.value.filterNot { it.id == playlistId }
         }
         override suspend fun deleteAll() {
             items.value = emptyList()
