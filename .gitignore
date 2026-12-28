@@ -24,3 +24,8 @@ keystore.properties
 *.class
 *.log
 hs_err_pid*
+
+# Ephemeral AI-Native quality gate manifests (renewed every commit cycle)
+CHANGES.md
+.changes/
+

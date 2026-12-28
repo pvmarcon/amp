@@ -13,6 +13,7 @@ Antes de criar ou modificar **qualquer** tela, componente Compose, cor, tipograf
    - **Design Apple HIG, Liquid Glass, tokens e copy PT-BR**: `.agents/skills/apple-design/SKILL.md`
    - **Revisão e refinamento de UI/UX**: `.agents/skills/ui-ux-pro-max/.claude/skills/ui-ux-pro-max/SKILL.md`
    - **Performance em Jetpack Compose**: `.agents/skills/android-skills/jetpack-compose/jetpack-compose-performance/SKILL.md`
+   - **Quality Gate AI-Native & Manifesto de Mudanças**: `.agents/skills/code-quality-gate/SKILL.md`
 
 ---
 
@@ -52,3 +53,13 @@ Ao projetar modelos, repositórios, reprodução e UI, preserve os ganchos para 
 - **Resolução de mídia**: abstraia a origem da faixa (URI de stream remoto vs. arquivo local baixado) em um resolvedor/repositório de áudio dedicado, nunca acoplando URLs de rede diretamente ao `MediaItem` na camada de UI.
 - **Transcodificação**: mantenha parâmetros de perfil de streaming (`format`, `maxBitRate`, diferenciação Wi-Fi vs. dados móveis) centralizados na construção da requisição de stream e nas preferências do usuário.
 - **UI preparada para Offline**: mantenha o slot reservado para a ação/indicador de Download em telas de Álbum, Playlist e Faixa (conforme `DESIGN.md`), bem como a exibição de metadados de formato/qualidade (`FLAC`, `OPUS`, `MP3`).
+
+---
+
+## 6. Quality Gate AI-Native & Commits Modulares
+
+Siga obrigatoriamente `.agents/skills/code-quality-gate/SKILL.md`:
+- **Agentes executores**: ao finalizar alterações, registrem um manifesto estruturado em `.changes/<escopo>.md` (ou `CHANGES.md` em tarefas solo) com decisões arquiteturais, contratos alterados, tabela `Arquivo :: Símbolo :: Linhas`, invariantes/riscos e testes.
+- **Orquestrador / Revisor**: antes de commitar, audite `.changes/*.md` + `git diff` contra os 6 pilares AI-Native (fronteiras limpas, baixa indireção/anti-overengineering, arquivos coesos de ~150–450 linhas, invariantes em tipos + `CancellationException` segura, conformidade com `DESIGN.md` e testes JVM).
+- **Commits modulares**: sempre divida as alterações aprovadas em commits modulares por domínio/camada (Conventional Commits) e limpe `.changes/` e `CHANGES.md` ao encerrar o ciclo.
+
