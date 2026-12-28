@@ -984,6 +984,7 @@ private fun DetailActionBar(
             onClick = onPlay,
             enabled = playEnabled,
             shape = AmpRadii.MediumShape,
+            contentPadding = PaddingValues(horizontal = AmpSpacing.Sm, vertical = AmpSpacing.Xs),
             colors = ButtonDefaults.buttonColors(
                 containerColor = dynamicColors.accent,
                 contentColor = dynamicColors.onAccent,
@@ -992,7 +993,7 @@ private fun DetailActionBar(
             ),
             modifier = Modifier
                 .weight(1f)
-                .height(AmpSpacing.TouchTargetMin)
+                .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
                 .testTag("${testTagPrefix}_play")
         ) {
             Icon(
@@ -1001,13 +1002,20 @@ private fun DetailActionBar(
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(text = "Tocar", style = AmpTextStyles.Headline)
+            Text(
+                text = "Tocar",
+                style = AmpTextStyles.Headline,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
 
         Button(
             onClick = onShuffle,
             enabled = playEnabled,
             shape = AmpRadii.MediumShape,
+            contentPadding = PaddingValues(horizontal = AmpSpacing.Sm, vertical = AmpSpacing.Xs),
             colors = ButtonDefaults.buttonColors(
                 containerColor = AmpColors.Surface2,
                 contentColor = AmpColors.TextPrimary,
@@ -1016,7 +1024,7 @@ private fun DetailActionBar(
             ),
             modifier = Modifier
                 .weight(1f)
-                .height(AmpSpacing.TouchTargetMin)
+                .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
                 .testTag("${testTagPrefix}_shuffle")
         ) {
             Icon(
@@ -1025,7 +1033,13 @@ private fun DetailActionBar(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(text = "Aleatório", style = AmpTextStyles.Headline)
+            Text(
+                text = "Aleatório",
+                style = AmpTextStyles.Headline,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
 
         IconButton(

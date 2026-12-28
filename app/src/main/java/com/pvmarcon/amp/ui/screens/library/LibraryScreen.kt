@@ -1186,6 +1186,7 @@ private fun SongsListTab(
                     Button(
                         onClick = onPlayAll,
                         shape = AmpRadii.MediumShape,
+                        contentPadding = PaddingValues(horizontal = AmpSpacing.Sm, vertical = AmpSpacing.Xs),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = accentColor,
                             contentColor = onAccentColor
@@ -1200,16 +1201,20 @@ private fun SongsListTab(
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
-                        Spacer(modifier = Modifier.size(6.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Tocar",
-                            style = AmpTextStyles.Headline
+                            style = AmpTextStyles.Headline,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     OutlinedButton(
                         onClick = onShuffleAll,
                         shape = AmpRadii.MediumShape,
+                        contentPadding = PaddingValues(horizontal = AmpSpacing.Sm, vertical = AmpSpacing.Xs),
                         border = BorderStroke(1.dp, AmpColors.Hairline),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = AmpColors.Surface2,
@@ -1225,10 +1230,13 @@ private fun SongsListTab(
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.size(6.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Aleatório",
-                            style = AmpTextStyles.Headline
+                            style = AmpTextStyles.Headline,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
