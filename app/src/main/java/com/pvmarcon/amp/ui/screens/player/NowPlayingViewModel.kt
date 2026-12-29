@@ -6,6 +6,7 @@ import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.domain.model.SleepTimerMode
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.model.SyncedLyrics
+import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.LyricsRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.player.AmpPlayerController
@@ -28,7 +29,8 @@ data class LyricsUiState(
 class NowPlayingViewModel @Inject constructor(
     private val playerController: AmpPlayerController,
     private val lyricsRepository: LyricsRepository,
-    private val serverRepository: ServerRepository
+    private val serverRepository: ServerRepository,
+    private val libraryRepository: LibraryRepository
 ) : ViewModel() {
 
     val playbackState: StateFlow<PlaybackState> = playerController.playbackState
@@ -91,4 +93,10 @@ class NowPlayingViewModel @Inject constructor(
 
     fun buildCoverArtUrl(coverArtId: String?, sizePx: Int = 800): String? =
         serverRepository.buildCoverArtUrl(coverArtId, sizePx)
+
+    suspend fun createSongShareUrl(song: Song): Result<String> =
+        libraryRepository.createSongShareUrl(
+            songId = song.id,
+            description = "${song.title} — ${song.artist}"
+        )
 }

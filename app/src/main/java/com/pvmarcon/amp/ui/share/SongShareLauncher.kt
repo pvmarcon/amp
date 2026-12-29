@@ -3,12 +3,21 @@ package com.pvmarcon.amp.ui.share
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
 import com.pvmarcon.amp.BuildConfig
 import java.io.File
+
+/**
+ * Outcome of launching an Instagram Stories share intent.
+ */
+data class InstagramStoryShareResult(
+    val launched: Boolean,
+    val linkCopiedToClipboard: Boolean = false
+)
 
 /**
  * Launches native Android Sharesheet and Instagram Stories intents using FileProvider URIs.
@@ -69,11 +78,16 @@ object SongShareLauncher {
         imageFile: File,
         topColorHex: String,
         bottomColorHex: String,
-        fallbackCaption: String = "Ouvindo no amp"
-    ): Boolean {
+        fallbackCaption: String = "Ouvindo no amp",
+        shareUrl: String? = null
+    ): InstagramStoryShareResult {
         if (!isInstagramInstalled(context)) {
-            return shareGeneric(context, imageFile, fallbackCaption)
+            return InstagramStoryShareResult(
+                launched = shareGeneric(context, imageFile, fallbackCaption)
+            )
         }
+
+        val cleanShareUrl = shareUrl?.trim()?.takeIf { it.isNotEmpty() }
 
         return try {
             val uri = FileProvider.getUriForFile(
@@ -86,24 +100,45 @@ object SongShareLauncher {
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
+            val copied = if (cleanShareUrl != null) {
+                copyShareLinkToClipboard(context, cleanShareUrl)
+            } else {
+                false
+            }
             val storyIntent = Intent(INSTAGRAM_STORY_ACTION).apply {
                 setDataAndType(uri, MIME_IMAGE_PNG)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 putExtra("top_background_color", topColorHex)
                 putExtra("bottom_background_color", bottomColorHex)
+                if (cleanShareUrl != null) {
+                    putExtra("content_url", cleanShareUrl)
+                }
                 setPackage(INSTAGRAM_PACKAGE)
                 if (context !is Activity) {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }
             context.startActivity(storyIntent)
-            true
+            InstagramStoryShareResult(launched = true, linkCopiedToClipboard = copied)
         } catch (_: ActivityNotFoundException) {
-            shareGeneric(context, imageFile, fallbackCaption)
+            InstagramStoryShareResult(
+                launched = shareGeneric(context, imageFile, fallbackCaption)
+            )
         } catch (_: SecurityException) {
-            shareGeneric(context, imageFile, fallbackCaption)
+            InstagramStoryShareResult(
+                launched = shareGeneric(context, imageFile, fallbackCaption)
+            )
         } catch (_: IllegalArgumentException) {
-            false
+            InstagramStoryShareResult(launched = false)
         }
+    }
+
+    private fun copyShareLinkToClipboard(context: Context, url: String): Boolean {
+        return runCatching {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                ?: return false
+            clipboard.setPrimaryClip(ClipData.newPlainText("Link da música", url))
+            true
+        }.getOrDefault(false)
     }
 }

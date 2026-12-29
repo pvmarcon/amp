@@ -63,6 +63,46 @@ class ShareCardSpecTest {
     }
 
     @Test
+    fun `buildShareCaption appends trimmed shareUrl on a new line when provided`() {
+        val data = ShareCardData(
+            songId = "song-1",
+            title = "Midnight City",
+            artist = "M83",
+            album = "Hurry Up, We're Dreaming",
+            qualityBadge = "FLAC · 1411 kbps",
+            coverArtId = "cover-1",
+            coverArtUrl = null
+        )
+
+        assertEquals(
+            "Ouvindo \"Midnight City\" — M83 no amp\nhttps://music.example.com/share/abc123",
+            buildShareCaption(data, shareUrl = "  https://music.example.com/share/abc123  ")
+        )
+    }
+
+    @Test
+    fun `buildShareCaption ignores null and blank shareUrl`() {
+        val data = ShareCardData(
+            songId = "song-1",
+            title = "Midnight City",
+            artist = "M83",
+            album = "Hurry Up, We're Dreaming",
+            qualityBadge = "FLAC · 1411 kbps",
+            coverArtId = "cover-1",
+            coverArtUrl = null
+        )
+
+        assertEquals(
+            "Ouvindo \"Midnight City\" — M83 no amp",
+            buildShareCaption(data, shareUrl = null)
+        )
+        assertEquals(
+            "Ouvindo \"Midnight City\" — M83 no amp",
+            buildShareCaption(data, shareUrl = "   ")
+        )
+    }
+
+    @Test
     fun `sanitizeFileName strips slashes and special characters`() {
         val name = sanitizeFileName("../../etc/passwd?foo=bar & baz!", ShareCardFormat.STORIES_9_16)
 

@@ -262,7 +262,8 @@ fun NowPlayingScreen(
                 coverArtId = song.coverArtId,
                 coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 800)
             ),
-            onDismiss = { showShareSheet = false }
+            onDismiss = { showShareSheet = false },
+            onCreateShareLink = { viewModel.createSongShareUrl(song) }
         )
     }
 }

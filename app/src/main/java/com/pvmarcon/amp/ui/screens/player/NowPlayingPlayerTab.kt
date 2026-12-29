@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -301,24 +300,16 @@ internal fun PlayerModeContent(
                     .testTag("now_playing_play_pause"),
                 contentAlignment = Alignment.Center
             ) {
-                if (playbackState.isBuffering) {
-                    CircularProgressIndicator(
-                        color = AmpColors.Canvas,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(26.dp)
-                    )
-                } else {
-                    Icon(
-                        imageVector = if (playbackState.isPlaying) {
-                            Icons.Rounded.Pause
-                        } else {
-                            Icons.Rounded.PlayArrow
-                        },
-                        contentDescription = if (playbackState.isPlaying) "Pausar" else "Tocar",
-                        tint = AmpColors.Canvas,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
+                Icon(
+                    imageVector = if (playbackState.isPlaying) {
+                        Icons.Rounded.Pause
+                    } else {
+                        Icons.Rounded.PlayArrow
+                    },
+                    contentDescription = if (playbackState.isPlaying) "Pausar" else "Tocar",
+                    tint = AmpColors.Canvas,
+                    modifier = Modifier.size(36.dp)
+                )
             }
 
             IconButton(

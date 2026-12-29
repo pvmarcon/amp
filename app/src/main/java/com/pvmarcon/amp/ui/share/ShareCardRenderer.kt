@@ -142,18 +142,18 @@ object ShareCardRenderer {
         drawAmbientBackground(canvas, width, height, palette)
 
         val isStories = format == ShareCardFormat.STORIES_9_16
-        val cardHorizontalMargin = if (isStories) 76f else 64f
+        val cardHorizontalMargin = if (isStories) 76f else 156f
         val cardWidth = width - cardHorizontalMargin * 2f
-        val cardPadding = if (isStories) 56f else 48f
+        val cardPadding = if (isStories) 56f else 44f
         val cardRadius = if (isStories) 56f else 48f
-        val artworkSize = if (isStories) cardWidth - cardPadding * 2f else 540f
-        val artworkRadius = if (isStories) 34f else 30f
+        val artworkSize = cardWidth - cardPadding * 2f
+        val artworkRadius = if (isStories) 34f else 28f
+        val artworkToTextGap = if (isStories) 52f else 34f
 
-        val cardHeight = if (isStories) {
-            artworkSize + 440f
-        } else {
-            height - 128f
-        }
+        val typography = createMetadataTypography(isStories)
+        val metadata = prepareMetadata(data)
+        val metadataHeight = measureMetadataHeight(metadata, typography)
+        val cardHeight = cardPadding + artworkSize + artworkToTextGap + metadataHeight + cardPadding
         val cardTop = (height - cardHeight) / 2f
         val cardRect = RectF(
             cardHorizontalMargin,
@@ -164,7 +164,7 @@ object ShareCardRenderer {
 
         drawCardContainer(canvas, cardRect, cardRadius)
 
-        val artworkLeft = (width - artworkSize) / 2f
+        val artworkLeft = cardRect.left + cardPadding
         val artworkTop = cardRect.top + cardPadding
         val artworkRect = RectF(
             artworkLeft,
@@ -176,40 +176,13 @@ object ShareCardRenderer {
         drawArtworkShadow(canvas, artworkRect, artworkRadius)
         drawArtwork(canvas, artworkRect, artworkRadius, artwork, data)
 
-        val textLeft = cardRect.left + cardPadding
-        val textMaxWidth = cardWidth - cardPadding * 2f
-        var cursorY = artworkRect.bottom + if (isStories) 64f else 46f
-
-        cursorY = drawMetadataSection(
+        drawMetadataSection(
             canvas = canvas,
-            data = data,
-            left = textLeft,
-            startY = cursorY,
-            maxWidth = textMaxWidth,
-            isStories = isStories
-        )
-
-        val footerBaselineY = cardRect.bottom - cardPadding + 6f
-        val pillCenterY = ((cursorY + footerBaselineY) / 2f).coerceAtLeast(cursorY + 30f)
-
-        if (data.qualityBadge.isNotBlank()) {
-            drawQualityPill(
-                canvas = canvas,
-                badgeText = data.qualityBadge,
-                left = textLeft,
-                centerY = if (isStories) cursorY + 46f else pillCenterY - 24f,
-                accentColor = palette.accent.toArgb(),
-                isStories = isStories
-            )
-        }
-
-        drawBrandingFooter(
-            canvas = canvas,
-            left = textLeft,
-            right = cardRect.right - cardPadding,
-            baselineY = footerBaselineY,
-            accentColor = palette.accent.toArgb(),
-            isStories = isStories
+            metadata = metadata,
+            typography = typography,
+            left = cardRect.left + cardPadding,
+            startY = artworkRect.bottom + artworkToTextGap,
+            maxWidth = artworkSize
         )
 
         return bitmap
@@ -391,148 +364,100 @@ object ShareCardRenderer {
         canvas.drawCircle(cx, cy, minDim * 0.032f, spindlePaint)
     }
 
-    private fun drawMetadataSection(
-        canvas: Canvas,
-        data: ShareCardData,
-        left: Float,
-        startY: Float,
-        maxWidth: Float,
-        isStories: Boolean
-    ): Float {
+    private data class MetadataTypography(
+        val titlePaint: TextPaint,
+        val artistPaint: TextPaint,
+        val albumPaint: TextPaint,
+        val titleToArtistGap: Float,
+        val artistToAlbumGap: Float
+    )
+
+    private data class PreparedMetadata(
+        val title: String,
+        val artist: String,
+        val album: String?
+    )
+
+    private fun createMetadataTypography(isStories: Boolean): MetadataTypography {
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFFFFFFF.toInt()
-            textSize = if (isStories) 54f else 44f
+            textSize = if (isStories) 54f else 42f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xB8EBEBF5.toInt()
-            textSize = if (isStories) 36f else 30f
+            textSize = if (isStories) 36f else 28f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
         val albumPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0x8CEBEBF5.toInt()
-            textSize = if (isStories) 28f else 24f
+            textSize = if (isStories) 28f else 23f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
-
-        val titleText = ellipsizeSingleLine(data.title.ifBlank { "Sem título" }, titlePaint, maxWidth)
-        val titleBaseline = startY - titlePaint.fontMetrics.top
-        canvas.drawText(titleText, left, titleBaseline, titlePaint)
-
-        val artistText = ellipsizeSingleLine(data.artist.ifBlank { "Artista desconhecido" }, artistPaint, maxWidth)
-        val artistBaseline = titleBaseline + titlePaint.fontMetrics.bottom + (if (isStories) 14f else 10f) - artistPaint.fontMetrics.top
-        canvas.drawText(artistText, left, artistBaseline, artistPaint)
-
-        var bottomY = artistBaseline + artistPaint.fontMetrics.bottom
-
-        val cleanAlbum = data.album.trim()
-        if (cleanAlbum.isNotEmpty() && !cleanAlbum.equals(data.title.trim(), ignoreCase = true)) {
-            val albumText = ellipsizeSingleLine(cleanAlbum, albumPaint, maxWidth)
-            val albumBaseline = bottomY + (if (isStories) 10f else 6f) - albumPaint.fontMetrics.top
-            canvas.drawText(albumText, left, albumBaseline, albumPaint)
-            bottomY = albumBaseline + albumPaint.fontMetrics.bottom
-        }
-
-        return bottomY
-    }
-
-    private fun drawQualityPill(
-        canvas: Canvas,
-        badgeText: String,
-        left: Float,
-        centerY: Float,
-        accentColor: Int,
-        isStories: Boolean
-    ) {
-        val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xD9EBEBF5.toInt()
-            textSize = if (isStories) 24f else 21f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            letterSpacing = 0.04f
-        }
-        val cleanBadge = badgeText.trim()
-        val textWidth = textPaint.measureText(cleanBadge)
-        val horizontalPad = if (isStories) 26f else 22f
-        val dotRadius = if (isStories) 5.5f else 5f
-        val dotGap = 12f
-        val pillHeight = if (isStories) 48f else 42f
-        val pillWidth = horizontalPad * 2f + dotRadius * 2f + dotGap + textWidth
-
-        val pillRect = RectF(
-            left,
-            centerY - pillHeight / 2f,
-            left + pillWidth,
-            centerY + pillHeight / 2f
+        return MetadataTypography(
+            titlePaint = titlePaint,
+            artistPaint = artistPaint,
+            albumPaint = albumPaint,
+            titleToArtistGap = if (isStories) 14f else 10f,
+            artistToAlbumGap = if (isStories) 10f else 6f
         )
-        val pillRadius = pillHeight / 2f
-
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF2C2C2E.toInt()
-            style = Paint.Style.FILL
-        }
-        canvas.drawRoundRect(pillRect, pillRadius, pillRadius, bgPaint)
-
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x26FFFFFF
-            style = Paint.Style.STROKE
-            strokeWidth = 1.5f
-        }
-        canvas.drawRoundRect(pillRect, pillRadius, pillRadius, borderPaint)
-
-        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accentColor
-            style = Paint.Style.FILL
-        }
-        val dotCx = pillRect.left + horizontalPad + dotRadius
-        canvas.drawCircle(dotCx, centerY, dotRadius, dotPaint)
-
-        val fm = textPaint.fontMetrics
-        val textBaseline = centerY - (fm.ascent + fm.descent) / 2f
-        canvas.drawText(cleanBadge, dotCx + dotRadius + dotGap, textBaseline, textPaint)
     }
 
-    private fun drawBrandingFooter(
+    private fun prepareMetadata(data: ShareCardData): PreparedMetadata {
+        val cleanTitle = data.title.trim().ifEmpty { "Sem título" }
+        val cleanArtist = data.artist.trim().ifEmpty { "Artista desconhecido" }
+        val cleanAlbum = data.album.trim().takeIf {
+            it.isNotEmpty() && !it.equals(cleanTitle, ignoreCase = true)
+        }
+        return PreparedMetadata(
+            title = cleanTitle,
+            artist = cleanArtist,
+            album = cleanAlbum
+        )
+    }
+
+    private fun measureMetadataHeight(
+        metadata: PreparedMetadata,
+        typography: MetadataTypography
+    ): Float {
+        val titleHeight = typography.titlePaint.fontMetrics.bottom - typography.titlePaint.fontMetrics.top
+        val artistHeight = typography.artistPaint.fontMetrics.bottom - typography.artistPaint.fontMetrics.top
+        val albumHeight = if (metadata.album != null) {
+            typography.artistToAlbumGap +
+                (typography.albumPaint.fontMetrics.bottom - typography.albumPaint.fontMetrics.top)
+        } else {
+            0f
+        }
+        return titleHeight + typography.titleToArtistGap + artistHeight + albumHeight
+    }
+
+    private fun drawMetadataSection(
         canvas: Canvas,
+        metadata: PreparedMetadata,
+        typography: MetadataTypography,
         left: Float,
-        right: Float,
-        baselineY: Float,
-        accentColor: Int,
-        isStories: Boolean
+        startY: Float,
+        maxWidth: Float
     ) {
-        val dividerY = baselineY - if (isStories) 54f else 44f
-        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x1AFFFFFF
-            strokeWidth = 1.5f
-        }
-        canvas.drawLine(left, dividerY, right, dividerY, dividerPaint)
+        val titleText = ellipsizeSingleLine(metadata.title, typography.titlePaint, maxWidth)
+        val titleBaseline = startY - typography.titlePaint.fontMetrics.top
+        canvas.drawText(titleText, left, titleBaseline, typography.titlePaint)
 
-        val dotRadius = if (isStories) 7f else 6f
-        val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xE6FFFFFF.toInt()
-            textSize = if (isStories) 30f else 26f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            letterSpacing = -0.02f
-        }
-        val tagPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x80EBEBF5.toInt()
-            textSize = if (isStories) 24f else 21f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-        }
+        val artistText = ellipsizeSingleLine(metadata.artist, typography.artistPaint, maxWidth)
+        val artistBaseline = titleBaseline +
+            typography.titlePaint.fontMetrics.bottom +
+            typography.titleToArtistGap -
+            typography.artistPaint.fontMetrics.top
+        canvas.drawText(artistText, left, artistBaseline, typography.artistPaint)
 
-        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accentColor
-            style = Paint.Style.FILL
+        if (metadata.album != null) {
+            val albumText = ellipsizeSingleLine(metadata.album, typography.albumPaint, maxWidth)
+            val albumBaseline = artistBaseline +
+                typography.artistPaint.fontMetrics.bottom +
+                typography.artistToAlbumGap -
+                typography.albumPaint.fontMetrics.top
+            canvas.drawText(albumText, left, albumBaseline, typography.albumPaint)
         }
-        val fm = brandPaint.fontMetrics
-        val dotCy = baselineY + (fm.ascent + fm.descent) / 2f
-        canvas.drawCircle(left + dotRadius, dotCy, dotRadius, dotPaint)
-
-        val brandX = left + dotRadius * 2f + 14f
-        canvas.drawText("amp", brandX, baselineY, brandPaint)
-
-        val rightLabel = "Tocando agora"
-        val rightLabelWidth = tagPaint.measureText(rightLabel)
-        canvas.drawText(rightLabel, right - rightLabelWidth, baselineY, tagPaint)
     }
 
     private fun ellipsizeSingleLine(text: String, paint: TextPaint, maxWidth: Float): String {

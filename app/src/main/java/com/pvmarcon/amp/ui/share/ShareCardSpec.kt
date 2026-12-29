@@ -39,15 +39,21 @@ data class ShareCardData(
 )
 
 /**
- * Builds the localized PT-BR caption attached to generic shares.
+ * Builds the localized PT-BR caption attached to generic shares, optionally appending a playable link.
  */
-fun buildShareCaption(data: ShareCardData): String {
+fun buildShareCaption(data: ShareCardData, shareUrl: String? = null): String {
     val cleanTitle = data.title.trim().ifEmpty { "Música" }
     val cleanArtist = data.artist.trim()
-    return if (cleanArtist.isNotEmpty()) {
+    val baseCaption = if (cleanArtist.isNotEmpty()) {
         "Ouvindo \"$cleanTitle\" — $cleanArtist no amp"
     } else {
         "Ouvindo \"$cleanTitle\" no amp"
+    }
+    val cleanUrl = shareUrl?.trim().orEmpty()
+    return if (cleanUrl.isNotEmpty()) {
+        "$baseCaption\n$cleanUrl"
+    } else {
+        baseCaption
     }
 }
 
