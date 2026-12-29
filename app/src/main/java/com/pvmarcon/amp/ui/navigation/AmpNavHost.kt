@@ -52,6 +52,7 @@ import com.pvmarcon.amp.ui.screens.connect.ConnectScreen
 import com.pvmarcon.amp.ui.screens.detail.AlbumDetailScreen
 import com.pvmarcon.amp.ui.screens.detail.ArtistDetailScreen
 import com.pvmarcon.amp.ui.screens.detail.PlaylistDetailScreen
+import com.pvmarcon.amp.ui.screens.discover.DiscoverScreen
 import com.pvmarcon.amp.ui.screens.home.HomeScreen
 import com.pvmarcon.amp.ui.screens.library.LibraryScreen
 import com.pvmarcon.amp.ui.screens.player.NowPlayingScreen
@@ -65,12 +66,15 @@ import com.pvmarcon.amp.ui.theme.LocalReducedMotion
 object AmpRoutes {
     const val CONNECT = "connect"
     const val HOME = "home"
+    const val DISCOVER = "discover"
     const val LIBRARY = "library"
     const val SEARCH = "search"
     const val ALBUM_DETAIL = "album/{albumId}"
     const val ARTIST_DETAIL = "artist/{artistId}"
     const val PLAYLIST_DETAIL = "playlist/{playlistId}"
     const val SETTINGS = "settings"
+
+    val topLevelRoutes: Set<String> = setOf(HOME, DISCOVER, LIBRARY, SEARCH)
 
     fun albumDetail(albumId: String): String = "album/${Uri.encode(albumId)}"
     fun artistDetail(artistId: String): String = "artist/${Uri.encode(artistId)}"
@@ -108,10 +112,28 @@ fun AmpAppRoot(
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showUpdateSheet by rememberSaveable { mutableStateOf(false) }
     var lastTopLevelTab by rememberSaveable { mutableStateOf(AmpNavDestination.HOME) }
+    var pendingSlskdQuery by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val navigateToTab: (AmpNavDestination) -> Unit = { destination ->
+        val targetRoute = when (destination) {
+            AmpNavDestination.HOME -> AmpRoutes.HOME
+            AmpNavDestination.DISCOVER -> AmpRoutes.DISCOVER
+            AmpNavDestination.LIBRARY -> AmpRoutes.LIBRARY
+            AmpNavDestination.SEARCH -> AmpRoutes.SEARCH
+        }
+        navController.navigate(targetRoute) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     LaunchedEffect(currentRoute) {
         when (currentRoute) {
             AmpRoutes.HOME -> lastTopLevelTab = AmpNavDestination.HOME
+            AmpRoutes.DISCOVER -> lastTopLevelTab = AmpNavDestination.DISCOVER
             AmpRoutes.LIBRARY -> lastTopLevelTab = AmpNavDestination.LIBRARY
             AmpRoutes.SEARCH -> lastTopLevelTab = AmpNavDestination.SEARCH
         }
@@ -197,6 +219,24 @@ fun AmpAppRoot(
                                 navController.navigate(AmpRoutes.albumDetail(albumId))
                             },
                             onSettingsClick = {
+                                navController.navigate(AmpRoutes.SETTINGS)
+                            },
+                            onOpenDiscover = { query ->
+                                pendingSlskdQuery = query
+                                navigateToTab(AmpNavDestination.DISCOVER)
+                            },
+                            contentBottomPadding = contentBottomPadding
+                        )
+                    }
+
+                    composable(AmpRoutes.DISCOVER) {
+                        DiscoverScreen(
+                            initialSlskdQuery = pendingSlskdQuery,
+                            onClearInitialQuery = { pendingSlskdQuery = null },
+                            onAlbumClick = { albumId ->
+                                navController.navigate(AmpRoutes.albumDetail(albumId))
+                            },
+                            onOpenSettings = {
                                 navController.navigate(AmpRoutes.SETTINGS)
                             },
                             contentBottomPadding = contentBottomPadding
@@ -342,20 +382,7 @@ fun AmpAppRoot(
                 if (showBottomBar) {
                     FloatingBottomBar(
                         currentDestination = lastTopLevelTab,
-                        onSelectDestination = { destination ->
-                            val targetRoute = when (destination) {
-                                AmpNavDestination.HOME -> AmpRoutes.HOME
-                                AmpNavDestination.LIBRARY -> AmpRoutes.LIBRARY
-                                AmpNavDestination.SEARCH -> AmpRoutes.SEARCH
-                            }
-                            navController.navigate(targetRoute) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
+                        onSelectDestination = navigateToTab
                     )
                 }
             }

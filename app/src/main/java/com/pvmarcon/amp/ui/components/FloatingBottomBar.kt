@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
@@ -55,6 +57,12 @@ enum class AmpNavDestination(
         selectedIcon = Icons.Rounded.Home,
         unselectedIcon = Icons.Outlined.Home
     ),
+    DISCOVER(
+        id = "discover",
+        label = "Descobrir",
+        selectedIcon = Icons.Rounded.Explore,
+        unselectedIcon = Icons.Outlined.Explore
+    ),
     LIBRARY(
         id = "library",
         label = "Biblioteca",
@@ -70,7 +78,7 @@ enum class AmpNavDestination(
 }
 
 /**
- * Floating translucent functional-layer bottom navigation bar (Início, Biblioteca, Busca)
+ * Floating translucent functional-layer bottom navigation bar (Início, Descobrir, Biblioteca, Busca)
  * with solid dark fallback on Android < 12 or when reduced transparency is requested.
  */
 @Composable
@@ -149,6 +157,7 @@ fun FloatingBottomBar(
                         ),
                         color = tint,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

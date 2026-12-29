@@ -66,6 +66,7 @@ fun SettingsScreen(
     val endpointMessage by viewModel.endpointMessage.collectAsStateWithLifecycle()
     val isClearingStorage by viewModel.isClearingStorage.collectAsStateWithLifecycle()
     val storageMessage by viewModel.storageMessage.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val dynamicColors = LocalDynamicAlbumColors.current
 
     var localUrlInput by rememberSaveable(serverConfig?.localBaseUrl) {
@@ -144,6 +145,19 @@ fun SettingsScreen(
                 onSelectCacheLimitMb = viewModel::updateStreamCacheLimitMb,
                 onClearStreamCache = viewModel::clearStreamCache,
                 onRequestClearDownloads = { showClearDownloadsDialog = true }
+            )
+        }
+
+        item(key = "settings_integrations", contentType = "section_card") {
+            SettingsIntegrationsSection(
+                uiState = uiState,
+                accentColor = dynamicColors.accent,
+                onSlskdUrlChange = viewModel::onSlskdUrlChange,
+                onSlskdApiKeyChange = viewModel::onSlskdApiKeyChange,
+                onSaveSlskdConfig = viewModel::saveSlskdConfig,
+                onTestSlskdConnection = viewModel::testSlskdConnection,
+                onLastFmApiKeyChange = viewModel::onLastFmApiKeyChange,
+                onSaveLastFmApiKey = viewModel::saveLastFmApiKey
             )
         }
 
