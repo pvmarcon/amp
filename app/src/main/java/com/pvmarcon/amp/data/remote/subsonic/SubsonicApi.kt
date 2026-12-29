@@ -150,4 +150,12 @@ interface SubsonicApi {
         @QueryMap auth: Map<String, String>,
         @Query("id") id: String
     ): SubsonicEnvelope
+
+    @GET
+    suspend fun createShare(
+        @Url url: String,
+        @QueryMap auth: Map<String, String>,
+        @Query("id") id: String,
+        @Query("description") description: String? = null
+    ): SubsonicEnvelope
 }

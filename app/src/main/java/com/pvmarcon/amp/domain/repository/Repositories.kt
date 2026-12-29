@@ -61,6 +61,7 @@ interface LibraryRepository {
     suspend fun addSongsToPlaylist(playlistId: String, songIds: List<String>): Result<Unit>
     suspend fun removeSongFromPlaylist(playlistId: String, songIndex: Int): Result<Unit>
     suspend fun getSimilarSongs(songId: String, count: Int = 25): Result<List<Song>>
+    suspend fun createSongShareUrl(songId: String, description: String? = null): Result<String>
     suspend fun search(query: String): Result<SearchResults>
     suspend fun toggleStar(songId: String, currentlyStarred: Boolean): Result<Boolean>
     suspend fun scrobble(songId: String, submission: Boolean): Result<Unit>

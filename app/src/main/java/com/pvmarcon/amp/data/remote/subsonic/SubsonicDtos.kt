@@ -50,7 +50,9 @@ data class SubsonicResponseDto(
     @SerialName("starred2")
     val starred2: Starred2Dto? = null,
     @SerialName("similarSongs2")
-    val similarSongs2: SimilarSongs2Dto? = null
+    val similarSongs2: SimilarSongs2Dto? = null,
+    @SerialName("shares")
+    val shares: SharesDto? = null
 ) {
     val isOk: Boolean get() = status.equals("ok", ignoreCase = true)
 }
@@ -320,4 +322,20 @@ data class Starred2Dto(
 data class SimilarSongs2Dto(
     @SerialName("song")
     val song: List<SongDto> = emptyList()
+)
+
+@Serializable
+data class SharesDto(
+    @SerialName("share")
+    val share: List<ShareDto> = emptyList()
+)
+
+@Serializable
+data class ShareDto(
+    @SerialName("id")
+    val id: String = "",
+    @SerialName("url")
+    val url: String = "",
+    @SerialName("description")
+    val description: String? = null
 )

@@ -789,6 +789,60 @@ class LibraryRepositoryImpl internal constructor(
             }
         }
 
+    override suspend fun createSongShareUrl(songId: String, description: String?): Result<String> =
+        withContext(ioDispatcher) {
+            if (songId.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("Faixa inválida para compartilhamento."))
+            }
+
+            val rawConfig = serverConfigFlow.first()
+                ?: return@withContext Result.failure(IllegalStateException("Servidor não configurado."))
+
+            if (rawConfig.isDemoMode) {
+                return@withContext Result.failure(
+                    IllegalStateException("Links compartilháveis requerem um servidor Navidrome conectado.")
+                )
+            }
+
+            val config = rawConfig.copy(baseUrl = resolveBaseUrl(rawConfig))
+
+            runCatchingNonCancellation {
+                val envelope = subsonicApi.createShare(
+                    url = SubsonicAuth.endpointUrl(config.baseUrl, "createShare"),
+                    auth = SubsonicAuth.buildAuthQueryMap(config),
+                    id = songId,
+                    description = description?.trim()?.takeIf { it.isNotEmpty() }
+                )
+                val response = envelope.response
+                if (!response.isOk) {
+                    val errorCode = response.error?.code ?: 0
+                    val errorMessage = response.error?.message.orEmpty()
+                    val isSharingDisabled = errorCode == SUBSONIC_ERROR_NOT_AUTHORIZED ||
+                        (
+                            errorMessage.contains("shar", ignoreCase = true) &&
+                                (
+                                    errorMessage.contains("disabled", ignoreCase = true) ||
+                                        errorMessage.contains("not enabled", ignoreCase = true)
+                                    )
+                            )
+                    if (isSharingDisabled) {
+                        throw SubsonicApiException(
+                            code = errorCode,
+                            message = "O compartilhamento por link está desativado no seu servidor Navidrome."
+                        )
+                    }
+                    throw response.toApiException("Não foi possível gerar o link compartilhável.")
+                }
+
+                response.shares?.share
+                    ?.firstOrNull()
+                    ?.url
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("O servidor não retornou um link compartilhável.")
+            }
+        }
+
     override suspend fun search(query: String): Result<SearchResults> = withContext(ioDispatcher) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
@@ -1179,6 +1233,7 @@ class LibraryRepositoryImpl internal constructor(
         const val ALBUM_PAGE_SIZE = 500
         const val MAX_ALBUM_PAGES = 10
         const val SEARCH3_FALLBACK_COUNT = 500
+        const val SUBSONIC_ERROR_NOT_AUTHORIZED = 50
         const val SUBSONIC_ERROR_DATA_NOT_FOUND = 70
     }
 }
