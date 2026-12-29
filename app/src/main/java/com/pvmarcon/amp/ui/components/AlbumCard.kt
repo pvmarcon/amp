@@ -5,12 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +60,6 @@ fun AlbumCard(
 
     Column(
         modifier = containerModifier
-            .clip(AmpRadii.MediumShape)
             .semantics(mergeDescendants = true) {}
             .clickable(
                 role = Role.Button,
@@ -78,7 +77,10 @@ fun AlbumCard(
             modifier = artworkModifier
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+            modifier = Modifier.padding(bottom = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
                 text = album.title,
                 style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
