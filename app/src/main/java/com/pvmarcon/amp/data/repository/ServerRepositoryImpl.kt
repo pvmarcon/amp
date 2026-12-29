@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,13 +32,23 @@ class ServerRepositoryImpl @Inject constructor(
     private val activeServerUrlResolver: ActiveServerUrlResolver
 ) : ServerRepository {
 
+    private data class CoverArtUrlKey(
+        val activeUrl: String,
+        val coverArtId: String,
+        val sizePx: Int
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cachedConfig = AtomicReference<ServerConfig?>(null)
+    private val coverArtUrlCache = ConcurrentHashMap<CoverArtUrlKey, String>()
 
     init {
         scope.launch {
             userPreferencesStore.serverConfig.collect { config ->
-                cachedConfig.set(config)
+                val previous = cachedConfig.getAndSet(config)
+                if (previous != config) {
+                    coverArtUrlCache.clear()
+                }
                 if (config == null) {
                     activeServerUrlResolver.reset()
                 } else {
@@ -112,18 +123,21 @@ class ServerRepositoryImpl @Inject constructor(
             isDemoMode = false
         )
         cachedConfig.set(normalized)
+        coverArtUrlCache.clear()
         activeServerUrlResolver.clearCache()
         userPreferencesStore.saveServerConfig(normalized)
         activeServerUrlResolver.resolveActiveBaseUrl(normalized, forceRefresh = true)
     }
 
     override suspend fun enableDemoMode() {
+        coverArtUrlCache.clear()
         activeServerUrlResolver.clearCache()
         userPreferencesStore.enableDemoMode()
     }
 
     override suspend fun disconnect() {
         cachedConfig.set(null)
+        coverArtUrlCache.clear()
         activeServerUrlResolver.reset()
         userPreferencesStore.clearServerConfig()
         withContext(Dispatchers.IO) {
@@ -144,17 +158,22 @@ class ServerRepositoryImpl @Inject constructor(
         val config = cachedConfig.get() ?: return null
         if (config.isDemoMode || coverArtId.startsWith("demo-")) return null
         val activeUrl = activeEndpointInfo.value?.activeUrl?.takeIf { it.isNotBlank() } ?: config.baseUrl
+        val cacheKey = CoverArtUrlKey(activeUrl = activeUrl, coverArtId = coverArtId, sizePx = sizePx)
+        coverArtUrlCache[cacheKey]?.let { return it }
+
         val effectiveConfig = if (activeUrl != config.baseUrl) {
             config.copy(baseUrl = activeUrl)
         } else {
             config
         }
-        return runCatching {
+        val builtUrl = runCatching {
             SubsonicAuth.buildCoverArtUrl(
                 config = effectiveConfig,
                 coverArtId = coverArtId,
                 sizePx = sizePx
             )
-        }.getOrNull()
+        }.getOrNull() ?: return null
+
+        return coverArtUrlCache.putIfAbsent(cacheKey, builtUrl) ?: builtUrl
     }
 }

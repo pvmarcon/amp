@@ -129,10 +129,22 @@ fun ArtworkImage(
         when {
             hasRemoteUrl -> {
                 val context = LocalContext.current
-                val request = remember(coverArtUrl, context) {
+                val stableKey = remember(coverArtId) {
+                    coverArtId?.takeIf { it.isNotBlank() }?.let { "cover_$it" }
+                }
+                val request = remember(coverArtUrl, stableKey, context) {
                     ImageRequest.Builder(context)
                         .data(coverArtUrl)
-                        .crossfade(true)
+                        .apply {
+                            if (stableKey != null) {
+                                memoryCacheKey(stableKey)
+                                diskCacheKey(stableKey)
+                                placeholderMemoryCacheKey(stableKey)
+                                crossfade(false)
+                            } else {
+                                crossfade(true)
+                            }
+                        }
                         .build()
                 }
                 AsyncImage(
