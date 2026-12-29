@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
@@ -57,11 +59,13 @@ internal fun SearchDiscoveryContent(
     onRemoveRecent: (String) -> Unit,
     onClearRecent: () -> Unit,
     onGenreClick: (String) -> Unit,
-    contentBottomPadding: Dp
+    contentBottomPadding: Dp,
+    listState: LazyListState = rememberLazyListState()
 ) {
     val genreRows = remember(genres) { genres.chunked(2) }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .testTag("search_discovery_list"),

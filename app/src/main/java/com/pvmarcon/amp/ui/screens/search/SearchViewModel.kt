@@ -7,9 +7,11 @@ import com.pvmarcon.amp.domain.model.Genre
 import com.pvmarcon.amp.domain.model.SearchResults
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.repository.LibraryRepository
+import com.pvmarcon.amp.domain.repository.OfflineRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.player.AmpPlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +44,7 @@ data class SearchUiState(
 class SearchViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository,
+    private val offlineRepository: OfflineRepository,
     private val playerController: AmpPlayerController,
     private val searchHistoryStore: SearchHistoryStore
 ) : ViewModel() {
@@ -183,6 +186,73 @@ class SearchViewModel @Inject constructor(
         if (index !in songs.indices) return
         recordCurrentQuery()
         playerController.playSongs(songs, startIndex = index)
+    }
+
+    fun playAlbum(albumId: String, shuffle: Boolean = false) {
+        viewModelScope.launch {
+            try {
+                val result = libraryRepository.getAlbumDetail(albumId)
+                val songs = result.getOrNull()?.songs.orEmpty()
+                if (songs.isNotEmpty()) {
+                    recordCurrentQuery()
+                    val playbackSongs = if (shuffle) songs.shuffled() else songs
+                    playerController.playSongs(playbackSongs, startIndex = 0)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(errorMessage = "Não foi possível reproduzir o álbum. Tente novamente.")
+                }
+            }
+        }
+    }
+
+    fun addAlbumToQueue(albumId: String) {
+        viewModelScope.launch {
+            try {
+                val result = libraryRepository.getAlbumDetail(albumId)
+                val songs = result.getOrNull()?.songs.orEmpty()
+                songs.forEach { song -> playerController.addToQueue(song) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(errorMessage = "Não foi possível adicionar o álbum à fila. Tente novamente.")
+                }
+            }
+        }
+    }
+
+    fun downloadAlbum(albumId: String) {
+        viewModelScope.launch {
+            try {
+                val result = offlineRepository.downloadAlbum(albumId)
+                if (result.isFailure) {
+                    _uiState.update {
+                        it.copy(errorMessage = "Não foi possível iniciar o download do álbum. Tente novamente.")
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(errorMessage = "Não foi possível iniciar o download do álbum. Tente novamente.")
+                }
+            }
+        }
+    }
+
+    fun playNext(song: Song) {
+        playerController.playNext(song)
+    }
+
+    fun addToQueue(song: Song) {
+        playerController.addToQueue(song)
+    }
+
+    fun startInstantMix(song: Song) {
+        playerController.startInstantMix(song)
     }
 
     fun toggleStar(song: Song) {

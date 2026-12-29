@@ -10,6 +10,7 @@ import com.pvmarcon.amp.domain.model.HomeFeed
 import com.pvmarcon.amp.domain.model.LibrarySyncDiagnostic
 import com.pvmarcon.amp.domain.repository.DiscoveryRepository
 import com.pvmarcon.amp.domain.repository.LibraryRepository
+import com.pvmarcon.amp.domain.repository.OfflineRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.domain.repository.TasteRepository
 import com.pvmarcon.amp.player.AmpPlayerController
@@ -65,6 +66,7 @@ class HomeViewModel @Inject constructor(
     private val serverRepository: ServerRepository,
     private val tasteRepository: TasteRepository,
     private val discoveryRepository: DiscoveryRepository,
+    private val offlineRepository: OfflineRepository,
     private val playerController: AmpPlayerController
 ) : ViewModel() {
 
@@ -172,6 +174,51 @@ class HomeViewModel @Inject constructor(
                 throw e
             } catch (_: Exception) {
                 errorMessage.value = "Não foi possível reproduzir o álbum. Tente novamente."
+            }
+        }
+    }
+
+    fun shuffleAlbum(albumId: String) {
+        viewModelScope.launch {
+            try {
+                val result = libraryRepository.getAlbumDetail(albumId)
+                val songs = result.getOrNull()?.songs.orEmpty()
+                if (songs.isNotEmpty()) {
+                    playerController.playSongs(songs.shuffled(), startIndex = 0)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                errorMessage.value = "Não foi possível reproduzir o álbum em modo aleatório. Tente novamente."
+            }
+        }
+    }
+
+    fun addAlbumToQueue(albumId: String) {
+        viewModelScope.launch {
+            try {
+                val result = libraryRepository.getAlbumDetail(albumId)
+                val songs = result.getOrNull()?.songs.orEmpty()
+                songs.forEach { song -> playerController.addToQueue(song) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                errorMessage.value = "Não foi possível adicionar o álbum à fila. Tente novamente."
+            }
+        }
+    }
+
+    fun downloadAlbum(albumId: String) {
+        viewModelScope.launch {
+            try {
+                val result = offlineRepository.downloadAlbum(albumId)
+                if (result.isFailure) {
+                    errorMessage.value = "Não foi possível iniciar o download do álbum. Tente novamente."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                errorMessage.value = "Não foi possível iniciar o download do álbum. Tente novamente."
             }
         }
     }

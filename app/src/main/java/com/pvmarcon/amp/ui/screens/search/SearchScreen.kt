@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -27,7 +28,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -38,8 +43,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pvmarcon.amp.domain.model.Album
+import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.ui.components.AlbumCard
+import com.pvmarcon.amp.ui.components.AlbumQuickActionsSheet
 import com.pvmarcon.amp.ui.components.TrackRow
+import com.pvmarcon.amp.ui.navigation.AmpRoutes
+import com.pvmarcon.amp.ui.navigation.LocalTabReselectSignal
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
@@ -57,6 +67,21 @@ fun SearchScreen(
     val palette = LocalDynamicAlbumColors.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val errorMessage = uiState.errorMessage
+    val resultsListState = rememberLazyListState()
+    val discoveryListState = rememberLazyListState()
+    val tabReselect = LocalTabReselectSignal.current
+    var selectedAlbumForSheet by remember { mutableStateOf<Album?>(null) }
+    var selectedSongForSheet by remember { mutableStateOf<Song?>(null) }
+
+    LaunchedEffect(tabReselect.tick) {
+        if (tabReselect.route == AmpRoutes.SEARCH && tabReselect.tick > 0) {
+            if (uiState.query.isBlank()) {
+                discoveryListState.animateScrollToItem(0)
+            } else {
+                resultsListState.animateScrollToItem(0)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -106,7 +131,8 @@ fun SearchScreen(
                             keyboardController?.hide()
                             viewModel.selectGenre(genreName)
                         },
-                        contentBottomPadding = contentBottomPadding
+                        contentBottomPadding = contentBottomPadding,
+                        listState = discoveryListState
                     )
                 }
             }
@@ -145,6 +171,7 @@ fun SearchScreen(
 
             else -> {
                 LazyColumn(
+                    state = resultsListState,
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("search_results_list"),
@@ -215,6 +242,7 @@ fun SearchScreen(
                                             viewModel.recordCurrentQuery()
                                             onAlbumClick(album.id)
                                         },
+                                        onLongClick = { selectedAlbumForSheet = album },
                                         artworkSize = 148.dp,
                                         showYear = true,
                                         testTagPrefix = "search_album"
@@ -252,6 +280,7 @@ fun SearchScreen(
                                 coverArtUrl = viewModel.coverArtUrl(song.coverArtId),
                                 accentColor = palette.accent,
                                 onToggleStar = { viewModel.toggleStar(song) },
+                                onMoreClick = { selectedSongForSheet = song },
                                 testTagPrefix = "search_song"
                             )
                             HorizontalDivider(
@@ -263,6 +292,65 @@ fun SearchScreen(
                 }
             }
         }
+    }
+
+    selectedAlbumForSheet?.let { album ->
+        AlbumQuickActionsSheet(
+            album = album,
+            coverArtUrl = viewModel.coverArtUrl(album.coverArtId),
+            onDismiss = { selectedAlbumForSheet = null },
+            onPlay = {
+                selectedAlbumForSheet = null
+                viewModel.playAlbum(album.id, shuffle = false)
+            },
+            onShuffle = {
+                selectedAlbumForSheet = null
+                viewModel.playAlbum(album.id, shuffle = true)
+            },
+            onAddToQueue = {
+                selectedAlbumForSheet = null
+                viewModel.addAlbumToQueue(album.id)
+            },
+            onDownload = {
+                selectedAlbumForSheet = null
+                viewModel.downloadAlbum(album.id)
+            },
+            onOpenAlbum = {
+                selectedAlbumForSheet = null
+                viewModel.recordCurrentQuery()
+                onAlbumClick(album.id)
+            }
+        )
+    }
+
+    selectedSongForSheet?.let { song ->
+        SearchTrackActionsSheet(
+            song = song,
+            coverArtUrl = viewModel.coverArtUrl(song.coverArtId),
+            onDismiss = { selectedSongForSheet = null },
+            onPlayNext = {
+                selectedSongForSheet = null
+                viewModel.playNext(song)
+            },
+            onAddToQueue = {
+                selectedSongForSheet = null
+                viewModel.addToQueue(song)
+            },
+            onOpenAlbum = { albumId ->
+                selectedSongForSheet = null
+                viewModel.recordCurrentQuery()
+                onAlbumClick(albumId)
+            },
+            onOpenArtist = { artistId ->
+                selectedSongForSheet = null
+                viewModel.recordCurrentQuery()
+                onArtistClick(artistId)
+            },
+            onStartInstantMix = {
+                selectedSongForSheet = null
+                viewModel.startInstantMix(song)
+            }
+        )
     }
 }
 

@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -72,7 +74,8 @@ internal fun DiscoverSlskdSearchTab(
     onSubmitSearch: () -> Unit,
     onDownloadAlbum: (SlskdAlbumResult) -> Unit,
     onOpenSettings: () -> Unit,
-    contentBottomPadding: Dp
+    contentBottomPadding: Dp,
+    listState: LazyListState = rememberLazyListState()
 ) {
     if (!slskdConfigured && !isDemoMode) {
         SlskdUnconfiguredCard(
@@ -338,6 +341,7 @@ internal fun DiscoverSlskdSearchTab(
 
             else -> {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("discover_slskd_results_list"),

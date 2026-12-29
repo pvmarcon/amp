@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -62,7 +64,8 @@ internal fun DiscoverRecommendationsTab(
     onRefresh: () -> Unit,
     onAlbumClick: (String) -> Unit,
     onSearchInSlskd: (String) -> Unit,
-    contentBottomPadding: Dp
+    contentBottomPadding: Dp,
+    listState: LazyListState = rememberLazyListState()
 ) {
     when {
         isLoading && recommendations.isEmpty() -> {
@@ -122,6 +125,7 @@ internal fun DiscoverRecommendationsTab(
 
         else -> {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("discover_recommendations_list"),

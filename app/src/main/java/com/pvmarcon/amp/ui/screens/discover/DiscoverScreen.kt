@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Settings
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pvmarcon.amp.ui.navigation.AmpRoutes
+import com.pvmarcon.amp.ui.navigation.LocalTabReselectSignal
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
@@ -61,6 +64,18 @@ fun DiscoverScreen(
     val palette = LocalDynamicAlbumColors.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showTransfersSheet by remember { mutableStateOf(false) }
+    val recommendationsListState = rememberLazyListState()
+    val slskdListState = rememberLazyListState()
+    val tabReselect = LocalTabReselectSignal.current
+
+    LaunchedEffect(tabReselect.tick) {
+        if (tabReselect.route == AmpRoutes.DISCOVER && tabReselect.tick > 0) {
+            when (uiState.selectedTab) {
+                DiscoverTab.FOR_YOU -> recommendationsListState.animateScrollToItem(0)
+                DiscoverTab.SLSKD -> slskdListState.animateScrollToItem(0)
+            }
+        }
+    }
 
     LaunchedEffect(initialSlskdQuery) {
         val query = initialSlskdQuery?.trim()
@@ -115,7 +130,8 @@ fun DiscoverScreen(
                         onRefresh = { viewModel.refreshRecommendations(force = true) },
                         onAlbumClick = onAlbumClick,
                         onSearchInSlskd = viewModel::searchInSlskd,
-                        contentBottomPadding = contentBottomPadding
+                        contentBottomPadding = contentBottomPadding,
+                        listState = recommendationsListState
                     )
                 }
 
@@ -137,7 +153,8 @@ fun DiscoverScreen(
                         onSubmitSearch = viewModel::submitSlskdSearch,
                         onDownloadAlbum = viewModel::downloadAlbum,
                         onOpenSettings = onOpenSettings,
-                        contentBottomPadding = contentBottomPadding
+                        contentBottomPadding = contentBottomPadding,
+                        listState = slskdListState
                     )
                 }
             }

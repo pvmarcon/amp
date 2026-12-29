@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
@@ -23,7 +24,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +39,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.ui.components.AlbumCard
+import com.pvmarcon.amp.ui.components.AlbumQuickActionsSheet
+import com.pvmarcon.amp.ui.navigation.AmpRoutes
+import com.pvmarcon.amp.ui.navigation.LocalTabReselectSignal
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
@@ -50,6 +58,15 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalDynamicAlbumColors.current
+    val listState = rememberLazyListState()
+    val tabReselect = LocalTabReselectSignal.current
+    var selectedAlbumForSheet by remember { mutableStateOf<Album?>(null) }
+
+    LaunchedEffect(tabReselect.tick) {
+        if (tabReselect.route == AmpRoutes.HOME && tabReselect.tick > 0) {
+            listState.animateScrollToItem(0)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -96,6 +113,7 @@ fun HomeScreen(
             )
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("home_feed_list"),
@@ -170,6 +188,7 @@ fun HomeScreen(
                             albums = uiState.feed.recentlyAdded,
                             coverArtUrlProvider = viewModel::coverArtUrl,
                             onAlbumClick = onAlbumClick,
+                            onAlbumLongClick = { selectedAlbumForSheet = it },
                             testTagPrefix = "home_recent_added"
                         )
                     }
@@ -185,12 +204,41 @@ fun HomeScreen(
                             albums = uiState.feed.mostPlayed,
                             coverArtUrlProvider = viewModel::coverArtUrl,
                             onAlbumClick = onAlbumClick,
+                            onAlbumLongClick = { selectedAlbumForSheet = it },
                             testTagPrefix = "home_most_played"
                         )
                     }
                 }
             }
         }
+    }
+
+    selectedAlbumForSheet?.let { album ->
+        AlbumQuickActionsSheet(
+            album = album,
+            coverArtUrl = viewModel.coverArtUrl(album.coverArtId),
+            onDismiss = { selectedAlbumForSheet = null },
+            onPlay = {
+                selectedAlbumForSheet = null
+                viewModel.playAlbum(album.id)
+            },
+            onShuffle = {
+                selectedAlbumForSheet = null
+                viewModel.shuffleAlbum(album.id)
+            },
+            onAddToQueue = {
+                selectedAlbumForSheet = null
+                viewModel.addAlbumToQueue(album.id)
+            },
+            onDownload = {
+                selectedAlbumForSheet = null
+                viewModel.downloadAlbum(album.id)
+            },
+            onOpenAlbum = {
+                selectedAlbumForSheet = null
+                onAlbumClick(album.id)
+            }
+        )
     }
 }
 
@@ -290,6 +338,7 @@ private fun HomeAlbumCarouselSection(
     albums: List<Album>,
     coverArtUrlProvider: (String?) -> String?,
     onAlbumClick: (String) -> Unit,
+    onAlbumLongClick: (Album) -> Unit,
     testTagPrefix: String
 ) {
     Column(
@@ -316,6 +365,7 @@ private fun HomeAlbumCarouselSection(
                     album = album,
                     coverArtUrl = coverArtUrlProvider(album.coverArtId),
                     onClick = { onAlbumClick(album.id) },
+                    onLongClick = { onAlbumLongClick(album) },
                     artworkSize = 152.dp,
                     testTagPrefix = testTagPrefix
                 )

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -113,6 +114,7 @@ fun AmpAppRoot(
     var showUpdateSheet by rememberSaveable { mutableStateOf(false) }
     var lastTopLevelTab by rememberSaveable { mutableStateOf(AmpNavDestination.HOME) }
     var pendingSlskdQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var tabReselectSignal by remember { mutableStateOf(TabReselectSignal()) }
 
     val navigateToTab: (AmpNavDestination) -> Unit = { destination ->
         val targetRoute = when (destination) {
@@ -121,12 +123,34 @@ fun AmpAppRoot(
             AmpNavDestination.LIBRARY -> AmpRoutes.LIBRARY
             AmpNavDestination.SEARCH -> AmpRoutes.SEARCH
         }
-        navController.navigate(targetRoute) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
+        when {
+            currentRoute == targetRoute -> {
+                tabReselectSignal = TabReselectSignal(
+                    route = targetRoute,
+                    tick = tabReselectSignal.tick + 1
+                )
             }
-            launchSingleTop = true
-            restoreState = true
+            destination == lastTopLevelTab && currentRoute !in AmpRoutes.topLevelRoutes -> {
+                val popped = navController.popBackStack(targetRoute, inclusive = false)
+                if (!popped) {
+                    navController.navigate(targetRoute) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = false
+                    }
+                }
+            }
+            else -> {
+                navController.navigate(targetRoute) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
         }
     }
 
@@ -197,11 +221,12 @@ fun AmpAppRoot(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                NavHost(
-                    navController = navController,
-                    startDestination = startDestination,
-                    modifier = Modifier.fillMaxSize()
-                ) {
+                CompositionLocalProvider(LocalTabReselectSignal provides tabReselectSignal) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = startDestination,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                     composable(AmpRoutes.CONNECT) {
                         ConnectScreen(
                             onConnected = {
@@ -311,6 +336,16 @@ fun AmpAppRoot(
                         PlaylistDetailScreen(
                             playlistId = playlistId,
                             onBack = { navController.popBackStack() },
+                            onAlbumClick = { albumId ->
+                                if (albumId.isNotBlank()) {
+                                    navController.navigate(AmpRoutes.albumDetail(albumId))
+                                }
+                            },
+                            onArtistClick = { artistId ->
+                                if (artistId.isNotBlank()) {
+                                    navController.navigate(AmpRoutes.artistDetail(artistId))
+                                }
+                            },
                             contentBottomPadding = contentBottomPadding
                         )
                     }
@@ -328,6 +363,7 @@ fun AmpAppRoot(
                             onOpenUpdateSheet = { showUpdateSheet = true },
                             contentBottomPadding = contentBottomPadding
                         )
+                    }
                     }
                 }
             }
@@ -416,7 +452,19 @@ fun AmpAppRoot(
             modifier = Modifier.fillMaxSize()
         ) {
             NowPlayingScreen(
-                onCollapse = { showNowPlaying = false }
+                onCollapse = { showNowPlaying = false },
+                onOpenAlbum = { albumId ->
+                    if (albumId.isNotBlank()) {
+                        showNowPlaying = false
+                        navController.navigate(AmpRoutes.albumDetail(albumId))
+                    }
+                },
+                onOpenArtist = { artistId ->
+                    if (artistId.isNotBlank()) {
+                        showNowPlaying = false
+                        navController.navigate(AmpRoutes.artistDetail(artistId))
+                    }
+                }
             )
         }
     }
