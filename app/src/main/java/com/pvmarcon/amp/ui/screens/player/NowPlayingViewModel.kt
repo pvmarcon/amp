@@ -130,7 +130,7 @@ class NowPlayingViewModel @Inject constructor(
         return offlineRepository.removeDownload(listOf(song.id))
     }
 
-    fun buildCoverArtUrl(coverArtId: String?, sizePx: Int = 800): String? =
+    fun buildCoverArtUrl(coverArtId: String?, sizePx: Int = 1000): String? =
         serverRepository.buildCoverArtUrl(coverArtId, sizePx)
 
     suspend fun createSongShareUrl(song: Song): Result<String> =

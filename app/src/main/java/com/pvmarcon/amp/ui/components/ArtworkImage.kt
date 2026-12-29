@@ -11,7 +11,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,7 +29,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -117,8 +122,8 @@ fun ArtworkImage(
         if (isCircular) CircleShape else RoundedCornerShape(cornerRadius)
     }
 
-    val isDemoCover = coverArtId != null && coverArtId.startsWith("demo-cover-")
-    val hasRemoteUrl = !coverArtUrl.isNullOrBlank() && !isDemoCover
+    val demoCoverId = coverArtId?.takeIf { it.startsWith("demo-cover-") }
+    val hasRemoteUrl = !coverArtUrl.isNullOrBlank() && demoCoverId == null
 
     Box(
         modifier = modifier
@@ -129,35 +134,65 @@ fun ArtworkImage(
         when {
             hasRemoteUrl -> {
                 val context = LocalContext.current
-                val stableKey = remember(coverArtId) {
-                    coverArtId?.takeIf { it.isNotBlank() }?.let { "cover_$it" }
+                val targetTier = remember(coverArtUrl) {
+                    ArtworkCacheKeyResolver.tierForUrl(coverArtUrl)
                 }
-                val request = remember(coverArtUrl, stableKey, context) {
+                val targetKey = remember(coverArtId, targetTier) {
+                    ArtworkCacheKeyResolver.cacheKey(coverArtId, targetTier)
+                }
+                val placeholderKey = remember(coverArtId, targetTier, context) {
+                    val memoryCache = SingletonImageLoader.get(context).memoryCache
+                    if (memoryCache == null) {
+                        null
+                    } else {
+                        ArtworkCacheKeyResolver
+                            .placeholderKeyCandidates(coverArtId, targetTier)
+                            .firstOrNull { candidate ->
+                                memoryCache[MemoryCache.Key(candidate)] != null
+                            }
+                            ?.let { MemoryCache.Key(it) }
+                    }
+                }
+                var loadFailed by remember(coverArtUrl) { mutableStateOf(false) }
+
+                val request = remember(coverArtUrl, targetKey, placeholderKey, context) {
                     ImageRequest.Builder(context)
                         .data(coverArtUrl)
                         .apply {
-                            if (stableKey != null) {
-                                memoryCacheKey(stableKey)
-                                diskCacheKey(stableKey)
-                                placeholderMemoryCacheKey(stableKey)
+                            if (targetKey != null) {
+                                memoryCacheKey(targetKey)
+                                diskCacheKey(targetKey)
+                            }
+                            if (placeholderKey != null) {
+                                placeholderMemoryCacheKey(placeholderKey)
                                 crossfade(false)
                             } else {
-                                crossfade(true)
+                                crossfade(180)
                             }
                         }
                         .build()
                 }
+                if (loadFailed) {
+                    Icon(
+                        imageVector = Icons.Rounded.MusicNote,
+                        contentDescription = contentDescription,
+                        tint = AmpColors.TextTertiary,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
                 AsyncImage(
                     model = request,
-                    contentDescription = contentDescription,
+                    contentDescription = if (loadFailed) null else contentDescription,
                     contentScale = ContentScale.Crop,
+                    onSuccess = { loadFailed = false },
+                    onError = { loadFailed = true },
                     modifier = Modifier.fillMaxSize()
                 )
             }
 
-            isDemoCover -> {
+            demoCoverId != null -> {
                 DemoVinylArtworkCanvas(
-                    coverArtId = coverArtId!!,
+                    coverArtId = demoCoverId,
                     contentDescription = contentDescription,
                     modifier = Modifier.fillMaxSize()
                 )

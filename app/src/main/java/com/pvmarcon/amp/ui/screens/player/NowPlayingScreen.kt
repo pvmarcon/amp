@@ -224,7 +224,7 @@ fun NowPlayingScreen(
                                 NowPlayingMode.PLAYER -> PlayerModeContent(
                                     song = song,
                                     playbackState = playbackState,
-                                    coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 800),
+                                    coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 1000),
                                     lyrics = lyricsState.lyrics,
                                     isLoadingLyrics = lyricsState.isLoading,
                                     activeLyricIndex = activeLyricIndex,
@@ -308,7 +308,7 @@ fun NowPlayingScreen(
                 album = song.album,
                 qualityBadge = playbackState.activeQualityLabel ?: song.quality.badgeLabel,
                 coverArtId = song.coverArtId,
-                coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 800)
+                coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 1000)
             ),
             onDismiss = { showShareSheet = false },
             onCreateShareLink = { viewModel.createSongShareUrl(song) }

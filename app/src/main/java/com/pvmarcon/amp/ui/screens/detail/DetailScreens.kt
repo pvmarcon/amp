@@ -216,7 +216,7 @@ fun AlbumDetailScreen(
 
                             ArtworkImage(
                                 coverArtId = album.coverArtId,
-                                coverArtUrl = viewModel.buildCoverArtUrl(album.coverArtId, sizePx = 800),
+                                coverArtUrl = viewModel.buildCoverArtUrl(album.coverArtId, sizePx = 1000),
                                 contentDescription = "Capa de ${album.title}",
                                 cornerRadius = AmpRadii.Medium,
                                 modifier = Modifier
@@ -721,7 +721,7 @@ fun PlaylistDetailScreen(
 
                             ArtworkImage(
                                 coverArtId = heroCoverId,
-                                coverArtUrl = viewModel.buildCoverArtUrl(heroCoverId, sizePx = 800),
+                                coverArtUrl = viewModel.buildCoverArtUrl(heroCoverId, sizePx = 1000),
                                 contentDescription = "Capa da playlist ${playlist.name}",
                                 cornerRadius = AmpRadii.Medium,
                                 modifier = Modifier
