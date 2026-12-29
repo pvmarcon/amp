@@ -1,6 +1,7 @@
 package com.pvmarcon.amp.data.repository
 
 import com.pvmarcon.amp.data.local.db.AmpDatabase
+import com.pvmarcon.amp.data.local.prefs.PlaybackSessionStore
 import com.pvmarcon.amp.data.local.prefs.UserPreferencesStore
 import com.pvmarcon.amp.data.network.ActiveServerUrlResolver
 import com.pvmarcon.amp.data.remote.subsonic.SubsonicApi
@@ -27,6 +28,7 @@ import javax.inject.Singleton
 @Singleton
 class ServerRepositoryImpl @Inject constructor(
     private val userPreferencesStore: UserPreferencesStore,
+    private val playbackSessionStore: PlaybackSessionStore,
     private val subsonicApi: SubsonicApi,
     private val database: AmpDatabase,
     private val activeServerUrlResolver: ActiveServerUrlResolver
@@ -140,6 +142,7 @@ class ServerRepositoryImpl @Inject constructor(
         coverArtUrlCache.clear()
         activeServerUrlResolver.reset()
         userPreferencesStore.clearServerConfig()
+        playbackSessionStore.clear()
         withContext(Dispatchers.IO) {
             database.songDao().deleteAll()
             database.albumDao().deleteAll()

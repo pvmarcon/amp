@@ -12,6 +12,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.pvmarcon.amp.data.local.prefs.PlaybackSessionStore
+import com.pvmarcon.amp.data.local.prefs.PlaybackSessionWindow
 import com.pvmarcon.amp.data.network.NetworkMonitor
 import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.domain.model.ReplayGainMode
@@ -40,6 +42,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlin.math.abs
 
 @Singleton
 class AmpPlayerController @Inject constructor(
@@ -49,7 +52,8 @@ class AmpPlayerController @Inject constructor(
     private val serverRepository: ServerRepository,
     private val tasteRepository: TasteRepository,
     private val networkMonitor: NetworkMonitor,
-    private val nextTrackPreloader: NextTrackPreloader
+    private val nextTrackPreloader: NextTrackPreloader,
+    private val playbackSessionStore: PlaybackSessionStore
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -71,6 +75,11 @@ class AmpPlayerController @Inject constructor(
     private var loadTrackJob: Job? = null
     private var lookaheadJob: Job? = null
     private var instantMixJob: Job? = null
+    private var persistJob: Job? = null
+
+    private var pendingRestoredPositionMs: Long = 0L
+    private var lastPersistedPositionMs: Long = -1L
+    private var lastPersistedAtMs: Long = 0L
 
     private val preloadedQualityBySongId = mutableMapOf<String, String>()
     private var autoPlayState = PlaybackAutoPlayState()
@@ -99,6 +108,9 @@ class AmpPlayerController @Inject constructor(
                 _playbackState.update { it.copy(sleepTimer = timerState) }
             }
         }
+        scope.launch {
+            restoreSavedSession()
+        }
     }
 
     private val playerListener = object : Player.Listener {
@@ -122,6 +134,7 @@ class AmpPlayerController @Inject constructor(
                 startRealProgressTicker()
             } else {
                 realProgressJob?.cancel()
+                schedulePersistSession(immediate = true)
             }
         }
 
@@ -181,6 +194,7 @@ class AmpPlayerController @Inject constructor(
                         isBuffering = false
                     )
                 }
+                schedulePersistSession(immediate = true)
                 return
             }
 
@@ -215,6 +229,7 @@ class AmpPlayerController @Inject constructor(
                     errorMessage = null
                 )
             }
+            schedulePersistSession(immediate = true)
 
             // Notify server that playback started (Now Playing scrobble)
             scope.launch(Dispatchers.IO) {
@@ -247,6 +262,7 @@ class AmpPlayerController @Inject constructor(
 
     fun playSongs(songs: List<Song>, startIndex: Int = 0) {
         if (songs.isEmpty()) return
+        pendingRestoredPositionMs = 0L
         queueState = QueueManager.setQueue(
             songs = songs,
             startIndex = startIndex,
@@ -263,19 +279,23 @@ class AmpPlayerController @Inject constructor(
             val willPlay = !_playbackState.value.isPlaying
             _playbackState.update { it.copy(isPlaying = willPlay, errorMessage = null) }
             if (willPlay) {
+                pendingRestoredPositionMs = 0L
                 if (_playbackState.value.positionMs >= _playbackState.value.durationMs && _playbackState.value.durationMs > 0L) {
                     _playbackState.update { it.copy(positionMs = 0L) }
                 }
                 startDemoTicker()
             } else {
                 demoTickerJob?.cancel()
+                schedulePersistSession(immediate = true)
             }
             return
         }
 
         val controller = mediaController
         if (controller == null) {
-            playCurrentTrack()
+            val resumePos = pendingRestoredPositionMs
+            pendingRestoredPositionMs = 0L
+            playCurrentTrack(initialPositionMs = resumePos)
             return
         }
 
@@ -287,7 +307,9 @@ class AmpPlayerController @Inject constructor(
                 controller.seekTo(0L)
             }
             if (controller.mediaItemCount == 0) {
-                playCurrentTrack()
+                val resumePos = pendingRestoredPositionMs
+                pendingRestoredPositionMs = 0L
+                playCurrentTrack(initialPositionMs = resumePos)
             } else {
                 autoPlayState = autoPlayState.copy(pendingAutoPlay = true, resumeAttempts = 0)
                 controller.playWhenReady = true
@@ -305,14 +327,24 @@ class AmpPlayerController @Inject constructor(
         val clamped = if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L)
         fadeInActiveForCurrentTrack = false
         if (isDemoPlayback) {
+            if (!_playbackState.value.isPlaying) {
+                pendingRestoredPositionMs = clamped
+            }
             _playbackState.update { it.copy(positionMs = clamped) }
             maybeSubmitScrobble(queueState.currentSong, clamped, duration)
+            schedulePersistSession(immediate = true)
             return
         }
-        mediaController?.seekTo(clamped)
+        val controller = mediaController
+        if (controller == null || controller.mediaItemCount == 0) {
+            pendingRestoredPositionMs = clamped
+        } else {
+            controller.seekTo(clamped)
+        }
         _playbackState.update { it.copy(positionMs = clamped) }
         applyPlaybackVolume(queueState.currentSong, clamped, duration)
         maybeSubmitScrobble(queueState.currentSong, clamped, duration)
+        schedulePersistSession(immediate = true)
     }
 
     fun skipNext() {
@@ -337,6 +369,7 @@ class AmpPlayerController @Inject constructor(
             }
         }
 
+        pendingRestoredPositionMs = 0L
         queueState = QueueManager.selectIndex(queueState, nextIdx)
         syncQueueToState()
         playCurrentTrack()
@@ -356,6 +389,7 @@ class AmpPlayerController @Inject constructor(
         )
 
         if (prevIdx != null) {
+            pendingRestoredPositionMs = 0L
             queueState = QueueManager.selectIndex(queueState, prevIdx)
             syncQueueToState()
             playCurrentTrack()
@@ -417,6 +451,7 @@ class AmpPlayerController @Inject constructor(
         if (queueState.isEmpty) {
             stopPlayback()
         } else if (removedCurrent) {
+            pendingRestoredPositionMs = 0L
             playCurrentTrack()
         } else {
             scheduleNextTrackLookahead()
@@ -425,6 +460,7 @@ class AmpPlayerController @Inject constructor(
 
     fun playQueueIndex(index: Int) {
         if (index !in queueState.queue.indices) return
+        pendingRestoredPositionMs = 0L
         queueState = QueueManager.selectIndex(queueState, index)
         syncQueueToState()
         playCurrentTrack()
@@ -490,6 +526,7 @@ class AmpPlayerController @Inject constructor(
             mediaController?.pause()
         }
         _playbackState.update { it.copy(isPlaying = false, isBuffering = false) }
+        schedulePersistSession(immediate = true)
     }
 
     private fun hasNextForCrossfade(): Boolean = QueueManager.nextIndex(
@@ -518,7 +555,10 @@ class AmpPlayerController @Inject constructor(
         )
     }
 
-    private fun playCurrentTrack(isAutomaticTransition: Boolean = false) {
+    private fun playCurrentTrack(
+        isAutomaticTransition: Boolean = false,
+        initialPositionMs: Long = 0L
+    ) {
         val song = queueState.currentSong ?: return
 
         loadTrackJob?.cancel()
@@ -532,13 +572,14 @@ class AmpPlayerController @Inject constructor(
         hasSubmittedScrobble = false
 
         val fallbackDurationMs = (song.durationSeconds.coerceAtLeast(1)) * 1000L
+        val clampedInitialPositionMs = initialPositionMs.coerceIn(0L, fallbackDurationMs)
         _playbackState.update {
             it.copy(
                 currentSong = song,
                 queue = queueState.queue,
                 currentIndex = queueState.currentIndex,
                 isBuffering = true,
-                positionMs = 0L,
+                positionMs = clampedInitialPositionMs,
                 durationMs = fallbackDurationMs,
                 activeQualityLabel = song.quality.badgeLabel,
                 errorMessage = null
@@ -576,7 +617,12 @@ class AmpPlayerController @Inject constructor(
 
             val isDemoUri = resolvedUri?.scheme.equals(DEMO_SCHEME, ignoreCase = true)
             if (isDemoUri || (resolvedUri == null && isDemoServer)) {
-                startDemoPlayback(song, fallbackDurationMs, qualityBadge)
+                startDemoPlayback(
+                    song = song,
+                    durationMs = fallbackDurationMs,
+                    qualityBadge = qualityBadge,
+                    initialPositionMs = clampedInitialPositionMs
+                )
                 return@launch
             }
 
@@ -592,23 +638,35 @@ class AmpPlayerController @Inject constructor(
                 return@launch
             }
 
-            startRealPlayback(song, resolvedUri, fallbackDurationMs, qualityBadge)
+            startRealPlayback(
+                song = song,
+                uri = resolvedUri,
+                fallbackDurationMs = fallbackDurationMs,
+                qualityBadge = qualityBadge,
+                initialPositionMs = clampedInitialPositionMs
+            )
         }
     }
 
-    private fun startDemoPlayback(song: Song, durationMs: Long, qualityBadge: String) {
+    private fun startDemoPlayback(
+        song: Song,
+        durationMs: Long,
+        qualityBadge: String,
+        initialPositionMs: Long = 0L
+    ) {
         isDemoPlayback = true
         lookaheadJob?.cancel()
         nextTrackPreloader.cancel()
         autoPlayState = autoPlayState.onManualPauseOrStop()
         mediaController?.pause()
 
+        val clampedPositionMs = initialPositionMs.coerceIn(0L, durationMs)
         _playbackState.update {
             it.copy(
                 currentSong = song,
                 isPlaying = true,
                 isBuffering = false,
-                positionMs = 0L,
+                positionMs = clampedPositionMs,
                 durationMs = durationMs,
                 activeQualityLabel = qualityBadge,
                 errorMessage = null
@@ -634,6 +692,7 @@ class AmpPlayerController @Inject constructor(
                 } else {
                     _playbackState.update { it.copy(positionMs = nextPos) }
                     maybeSubmitScrobble(state.currentSong, nextPos, duration)
+                    schedulePersistSession(immediate = false)
                 }
             }
         }
@@ -643,7 +702,8 @@ class AmpPlayerController @Inject constructor(
         song: Song,
         uri: Uri,
         fallbackDurationMs: Long,
-        qualityBadge: String
+        qualityBadge: String,
+        initialPositionMs: Long = 0L
     ) {
         isDemoPlayback = false
         val controller = getOrConnectController()
@@ -660,9 +720,14 @@ class AmpPlayerController @Inject constructor(
         }
 
         val mediaItem = buildMediaItem(song, uri)
+        val clampedPositionMs = initialPositionMs.coerceIn(0L, fallbackDurationMs)
 
-        applyPlaybackVolume(song, positionMs = 0L, durationMs = fallbackDurationMs)
-        controller.setMediaItem(mediaItem, /* resetPosition = */ true)
+        applyPlaybackVolume(song, positionMs = clampedPositionMs, durationMs = fallbackDurationMs)
+        if (clampedPositionMs > 0L) {
+            controller.setMediaItem(mediaItem, clampedPositionMs)
+        } else {
+            controller.setMediaItem(mediaItem, /* resetPosition = */ true)
+        }
         controller.playWhenReady = true
         controller.prepare()
         controller.play()
@@ -672,7 +737,7 @@ class AmpPlayerController @Inject constructor(
             it.copy(
                 currentSong = song,
                 durationMs = fallbackDurationMs,
-                positionMs = 0L,
+                positionMs = clampedPositionMs,
                 activeQualityLabel = qualityBadge,
                 errorMessage = null
             )
@@ -811,6 +876,7 @@ class AmpPlayerController @Inject constructor(
                     }
                     applyPlaybackVolume(queueState.currentSong, pos, dur)
                     maybeSubmitScrobble(queueState.currentSong, pos, dur)
+                    schedulePersistSession(immediate = false)
                 }
                 delay(TICK_INTERVAL_MS)
             }
@@ -832,6 +898,7 @@ class AmpPlayerController @Inject constructor(
                     positionMs = it.durationMs
                 )
             }
+            schedulePersistSession(immediate = true)
             return
         }
 
@@ -857,6 +924,7 @@ class AmpPlayerController @Inject constructor(
                     positionMs = it.durationMs
                 )
             }
+            schedulePersistSession(immediate = true)
         }
     }
 
@@ -865,12 +933,16 @@ class AmpPlayerController @Inject constructor(
         instantMixJob?.cancel()
         loadTrackJob?.cancel()
         lookaheadJob?.cancel()
+        persistJob?.cancel()
         nextTrackPreloader.cancel()
         preloadedQualityBySongId.clear()
         demoTickerJob?.cancel()
         realProgressJob?.cancel()
         isDemoPlayback = false
         fadeInActiveForCurrentTrack = false
+        pendingRestoredPositionMs = 0L
+        lastPersistedPositionMs = -1L
+        lastPersistedAtMs = 0L
         mediaController?.stop()
         mediaController?.clearMediaItems()
         scrobbledSongId = null
@@ -887,6 +959,9 @@ class AmpPlayerController @Inject constructor(
                 durationMs = 0L,
                 activeQualityLabel = null
             )
+        }
+        scope.launch(Dispatchers.IO) {
+            playbackSessionStore.clear()
         }
     }
 
@@ -928,6 +1003,103 @@ class AmpPlayerController @Inject constructor(
                 repeatMode = queueState.repeatMode
             )
         }
+        schedulePersistSession(immediate = true)
+    }
+
+    private suspend fun restoreSavedSession() {
+        val (config, snapshot) = withContext(Dispatchers.IO) {
+            val currentConfig = try {
+                serverRepository.serverConfig.firstOrNull()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                null
+            }
+            val savedSnapshot = playbackSessionStore.load()
+            currentConfig to savedSnapshot
+        }
+
+        if (!queueState.isEmpty) return
+        if (config == null || snapshot == null) return
+        if (snapshot.isDemoMode != config.isDemoMode) return
+        if (!config.isDemoMode && snapshot.serverBaseUrl != config.baseUrl) return
+
+        val restored = PlaybackSessionWindow.toDomainQueue(snapshot) ?: return
+        val currentSong = restored.queue.getOrNull(restored.currentIndex) ?: return
+        val durationMs = (currentSong.durationSeconds.coerceAtLeast(1)) * 1000L
+        val clampedPositionMs = restored.positionMs.coerceIn(0L, durationMs)
+
+        queueState = QueueState(
+            queue = restored.queue,
+            originalQueue = restored.queue,
+            currentIndex = restored.currentIndex,
+            shuffleEnabled = restored.shuffleEnabled,
+            repeatMode = restored.repeatMode
+        )
+        isDemoPlayback = restored.isDemoMode
+        pendingRestoredPositionMs = clampedPositionMs
+        lastPersistedPositionMs = clampedPositionMs
+        lastPersistedAtMs = System.currentTimeMillis()
+
+        _playbackState.update { state ->
+            state.copy(
+                currentSong = currentSong,
+                queue = queueState.queue,
+                currentIndex = queueState.currentIndex,
+                isPlaying = false,
+                isBuffering = false,
+                positionMs = clampedPositionMs,
+                durationMs = durationMs,
+                shuffleEnabled = queueState.shuffleEnabled,
+                repeatMode = queueState.repeatMode,
+                activeQualityLabel = currentSong.quality.badgeLabel,
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun schedulePersistSession(immediate: Boolean = false) {
+        if (queueState.isEmpty) return
+
+        val positionMs = _playbackState.value.positionMs.coerceAtLeast(0L)
+        val nowMs = System.currentTimeMillis()
+        if (!immediate && lastPersistedPositionMs >= 0L) {
+            val elapsedMs = nowMs - lastPersistedAtMs
+            val movedMs = abs(positionMs - lastPersistedPositionMs)
+            if (elapsedMs < PERSIST_THROTTLE_MS || movedMs < PERSIST_MIN_POSITION_DELTA_MS) {
+                return
+            }
+        }
+
+        val queueSnapshot = queueState.queue
+        val currentIndex = queueState.currentIndex
+        val shuffleEnabled = queueState.shuffleEnabled
+        val repeatMode = queueState.repeatMode
+        lastPersistedPositionMs = positionMs
+        lastPersistedAtMs = nowMs
+
+        persistJob?.cancel()
+        persistJob = scope.launch(Dispatchers.IO) {
+            val config = try {
+                serverRepository.serverConfig.firstOrNull()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                null
+            } ?: return@launch
+
+            val snapshot = PlaybackSessionWindow.toSnapshot(
+                serverBaseUrl = config.baseUrl,
+                isDemoMode = config.isDemoMode,
+                queue = queueSnapshot,
+                currentIndex = currentIndex,
+                positionMs = positionMs,
+                shuffleEnabled = shuffleEnabled,
+                repeatMode = repeatMode
+            ) ?: return@launch
+
+            playbackSessionStore.save(snapshot)
+        }
     }
 
     private suspend fun getOrConnectController(): MediaController? {
@@ -967,6 +1139,8 @@ class AmpPlayerController @Inject constructor(
         const val SCROBBLE_THRESHOLD_MS = 30_000L
         const val EARLY_SKIP_MIN_MS = 1_000L
         const val EARLY_SKIP_MAX_MS = 15_000L
+        const val PERSIST_THROTTLE_MS = 5_000L
+        const val PERSIST_MIN_POSITION_DELTA_MS = 2_000L
     }
 }
 
