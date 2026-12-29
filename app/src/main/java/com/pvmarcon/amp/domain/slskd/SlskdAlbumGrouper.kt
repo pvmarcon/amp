@@ -30,8 +30,8 @@ object SlskdAlbumGrouper {
 
     private val DRIVE_LETTER_REGEX = Regex("^[A-Za-z]:$")
     private val DISC_SUBFOLDER_REGEX = Regex("^(?:cd|disc|disk)\\s*\\d+$", RegexOption.IGNORE_CASE)
-    private val LEADING_YEAR_REGEX = Regex("^(?:\\[\\d{4}]|\\(\\d{4}\\)|\\d{4})\\s*[-._]?\\s+")
-    private val TRAILING_BRACKET_TAG_REGEX = Regex("\\s*(?:\\[[^\\]]+]|\\{[^}]+})$")
+    private val LEADING_YEAR_REGEX = Regex("^(?:\\[\\d{4}\\]|\\(\\d{4}\\)|\\d{4})\\s*[-._]?\\s+")
+    private val TRAILING_BRACKET_TAG_REGEX = Regex("\\s*(?:\\[[^\\]]+\\]|\\{[^\\}]+\\})$")
     private val TRAILING_PAREN_QUALITY_REGEX = Regex(
         "\\s*\\([^)]*(?:flac|alac|wav|mp3|opus|aac|ogg|lossless|web|cd|vinyl|24-?bit|16-?bit|24-\\d+|16-\\d+|320|v0|kbps)[^)]*\\)$",
         RegexOption.IGNORE_CASE

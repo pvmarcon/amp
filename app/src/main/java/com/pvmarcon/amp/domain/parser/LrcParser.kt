@@ -5,7 +5,7 @@ import com.pvmarcon.amp.domain.model.SyncedLyrics
 
 object LrcParser {
 
-    private val timestampRegex = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
+    private val timestampRegex = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]""")
 
     fun parse(songId: String, rawText: String, source: String? = null): SyncedLyrics {
         val parsedLines = mutableListOf<LyricsLine>()
