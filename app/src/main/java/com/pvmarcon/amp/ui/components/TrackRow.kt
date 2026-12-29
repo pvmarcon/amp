@@ -1,8 +1,9 @@
 package com.pvmarcon.amp.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,7 +126,8 @@ fun TrackRow(
     onMoreClick: (() -> Unit)? = null,
     onSwipePlayNext: (() -> Unit)? = null,
     onSwipeAddToQueue: (() -> Unit)? = null,
-    testTagPrefix: String = "track_row"
+    testTagPrefix: String = "track_row",
+    onLongClick: (() -> Unit)? = onMoreClick
 ) {
     if (onSwipePlayNext == null && onSwipeAddToQueue == null) {
         TrackRowContent(
@@ -142,6 +144,7 @@ fun TrackRow(
             accentColor = accentColor,
             onToggleStar = onToggleStar,
             onMoreClick = onMoreClick,
+            onLongClick = onLongClick,
             testTagPrefix = testTagPrefix
         )
         return
@@ -246,6 +249,7 @@ fun TrackRow(
                     accentColor = accentColor,
                     onToggleStar = onToggleStar,
                     onMoreClick = onMoreClick,
+                    onLongClick = onLongClick,
                     testTagPrefix = testTagPrefix
                 )
             }
@@ -253,6 +257,7 @@ fun TrackRow(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackRowContent(
     song: Song,
@@ -268,18 +273,28 @@ private fun TrackRowContent(
     accentColor: Color,
     onToggleStar: (() -> Unit)?,
     onMoreClick: (() -> Unit)?,
+    onLongClick: (() -> Unit)?,
     testTagPrefix: String
 ) {
     val titleColor = if (isCurrentTrack) accentColor else AmpColors.TextPrimary
+    val haptic = LocalHapticFeedback.current
+    val effectiveLongClick = onLongClick
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = AmpSpacing.TrackRowMinHeight)
-            .clickable(
+            .combinedClickable(
                 role = Role.Button,
                 onClickLabel = "Tocar ${song.title}",
-                onClick = onClick
+                onLongClickLabel = effectiveLongClick?.let { "Mais ações para ${song.title}" },
+                onClick = onClick,
+                onLongClick = effectiveLongClick?.let { cb ->
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        cb()
+                    }
+                }
             )
             .padding(
                 start = AmpSpacing.Md,

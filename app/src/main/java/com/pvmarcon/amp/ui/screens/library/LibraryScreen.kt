@@ -20,12 +20,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -33,6 +37,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -43,6 +48,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
@@ -62,6 +68,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,9 +98,11 @@ import com.pvmarcon.amp.domain.model.LibrarySyncDiagnostic
 import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.ui.components.AlbumCard
+import com.pvmarcon.amp.ui.components.AlbumQuickActionsSheet
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.components.TrackRow
 import com.pvmarcon.amp.ui.components.formatDurationSeconds
+import com.pvmarcon.amp.ui.navigation.LocalTabReselectSignal
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
@@ -113,8 +122,32 @@ fun LibraryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalDynamicAlbumColors.current
+    val tabReselect = LocalTabReselectSignal.current
+
+    val albumsGridState = rememberLazyGridState()
+    val artistsListState = rememberLazyListState()
+    val songsListState = rememberLazyListState()
+    val favoritesListState = rememberLazyListState()
+    val downloadedListState = rememberLazyListState()
+    val playlistsListState = rememberLazyListState()
+    val genresListState = rememberLazyListState()
+
+    LaunchedEffect(tabReselect.tick) {
+        if (tabReselect.tick > 0 && tabReselect.route == "library") {
+            when (uiState.selectedTab) {
+                LibraryTab.ALBUMS -> albumsGridState.animateScrollToItem(0)
+                LibraryTab.ARTISTS -> artistsListState.animateScrollToItem(0)
+                LibraryTab.SONGS -> songsListState.animateScrollToItem(0)
+                LibraryTab.FAVORITES -> favoritesListState.animateScrollToItem(0)
+                LibraryTab.DOWNLOADED -> downloadedListState.animateScrollToItem(0)
+                LibraryTab.PLAYLISTS -> playlistsListState.animateScrollToItem(0)
+                LibraryTab.GENRES -> genresListState.animateScrollToItem(0)
+            }
+        }
+    }
 
     var selectedSongForSheet by remember { mutableStateOf<Song?>(null) }
+    var selectedAlbumForSheet by remember { mutableStateOf<Album?>(null) }
     var songForPlaylistPicker by remember { mutableStateOf<Song?>(null) }
 
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
@@ -209,18 +242,21 @@ fun LibraryScreen(
         when (uiState.selectedTab) {
             LibraryTab.ALBUMS -> AlbumsGridTab(
                 albums = uiState.albums,
+                gridState = albumsGridState,
                 syncDiagnostic = uiState.syncDiagnostic,
                 isSyncing = uiState.isSyncing,
                 accentColor = palette.accent,
                 onAccentColor = palette.onAccent,
                 coverArtUrlProvider = viewModel::coverArtUrl,
                 onAlbumClick = onAlbumClick,
+                onAlbumLongClick = { selectedAlbumForSheet = it },
                 onSyncClick = viewModel::syncLibrary,
                 contentBottomPadding = contentBottomPadding
             )
 
             LibraryTab.ARTISTS -> ArtistsListTab(
                 artists = uiState.artists,
+                listState = artistsListState,
                 syncDiagnostic = uiState.syncDiagnostic,
                 isSyncing = uiState.isSyncing,
                 accentColor = palette.accent,
@@ -233,6 +269,7 @@ fun LibraryScreen(
 
             LibraryTab.SONGS -> SongsListTab(
                 songs = uiState.displayedSongs,
+                listState = songsListState,
                 selectedGenre = uiState.selectedGenre,
                 syncDiagnostic = uiState.syncDiagnostic,
                 isSyncing = uiState.isSyncing,
@@ -259,6 +296,7 @@ fun LibraryScreen(
 
             LibraryTab.FAVORITES -> SongsListTab(
                 songs = uiState.favorites,
+                listState = favoritesListState,
                 selectedGenre = null,
                 syncDiagnostic = null,
                 isSyncing = uiState.isSyncing,
@@ -285,6 +323,7 @@ fun LibraryScreen(
 
             LibraryTab.DOWNLOADED -> SongsListTab(
                 songs = uiState.downloadedSongs,
+                listState = downloadedListState,
                 selectedGenre = null,
                 syncDiagnostic = null,
                 isSyncing = uiState.isSyncing,
@@ -311,6 +350,7 @@ fun LibraryScreen(
 
             LibraryTab.PLAYLISTS -> PlaylistsListTab(
                 playlists = uiState.playlists,
+                listState = playlistsListState,
                 syncDiagnostic = uiState.syncDiagnostic,
                 isSyncing = uiState.isSyncing,
                 accentColor = palette.accent,
@@ -325,6 +365,7 @@ fun LibraryScreen(
 
             LibraryTab.GENRES -> GenresListTab(
                 genres = uiState.genres,
+                listState = genresListState,
                 syncDiagnostic = uiState.syncDiagnostic,
                 isSyncing = uiState.isSyncing,
                 accentColor = palette.accent,
@@ -334,6 +375,35 @@ fun LibraryScreen(
                 contentBottomPadding = contentBottomPadding
             )
         }
+    }
+
+    // Album quick actions bottom sheet (on AlbumCard long-press)
+    selectedAlbumForSheet?.let { album ->
+        AlbumQuickActionsSheet(
+            album = album,
+            coverArtUrl = viewModel.coverArtUrl(album.coverArtId),
+            onDismiss = { selectedAlbumForSheet = null },
+            onPlay = {
+                viewModel.playAlbum(album.id, shuffle = false)
+                selectedAlbumForSheet = null
+            },
+            onShuffle = {
+                viewModel.playAlbum(album.id, shuffle = true)
+                selectedAlbumForSheet = null
+            },
+            onAddToQueue = {
+                viewModel.addAlbumToQueue(album.id)
+                selectedAlbumForSheet = null
+            },
+            onDownload = {
+                viewModel.downloadAlbum(album.id)
+                selectedAlbumForSheet = null
+            },
+            onOpenAlbum = {
+                selectedAlbumForSheet = null
+                onAlbumClick(album.id)
+            }
+        )
     }
 
     // Song actions bottom sheet
@@ -357,6 +427,18 @@ fun LibraryScreen(
             onAddToPlaylist = {
                 selectedSongForSheet = null
                 songForPlaylistPicker = song
+            },
+            onGoToAlbum = song.albumId?.takeIf { it.isNotBlank() }?.let { albumId ->
+                {
+                    selectedSongForSheet = null
+                    onAlbumClick(albumId)
+                }
+            },
+            onGoToArtist = song.artistId?.takeIf { it.isNotBlank() }?.let { artistId ->
+                {
+                    selectedSongForSheet = null
+                    onArtistClick(artistId)
+                }
             },
             onToggleDownload = {
                 val isOfflineOrPending = song.downloadStatus == DownloadStatus.DOWNLOADED ||
@@ -531,7 +613,9 @@ private fun SongActionsBottomSheet(
     onAddToQueue: () -> Unit,
     onStartInstantMix: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    onToggleDownload: () -> Unit
+    onToggleDownload: () -> Unit,
+    onGoToAlbum: (() -> Unit)? = null,
+    onGoToArtist: (() -> Unit)? = null
 ) {
     val isOfflineOrPending = song.downloadStatus == DownloadStatus.DOWNLOADED ||
         song.downloadStatus == DownloadStatus.DOWNLOADING ||
@@ -608,6 +692,22 @@ private fun SongActionsBottomSheet(
                 onClick = onAddToPlaylist,
                 testTag = "library_song_action_add_playlist"
             )
+            if (onGoToAlbum != null) {
+                SheetActionRow(
+                    icon = Icons.Rounded.Album,
+                    label = "Ir para o álbum",
+                    onClick = onGoToAlbum,
+                    testTag = "library_song_action_go_to_album"
+                )
+            }
+            if (onGoToArtist != null) {
+                SheetActionRow(
+                    icon = Icons.Rounded.Person,
+                    label = "Ir para o artista",
+                    onClick = onGoToArtist,
+                    testTag = "library_song_action_go_to_artist"
+                )
+            }
             SheetActionRow(
                 icon = if (isOfflineOrPending) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
                 label = if (isOfflineOrPending) "Remover download" else "Baixar faixa",
@@ -894,12 +994,14 @@ private fun LibraryTabChip(
 @Composable
 private fun AlbumsGridTab(
     albums: List<Album>,
+    gridState: LazyGridState,
     syncDiagnostic: LibrarySyncDiagnostic?,
     isSyncing: Boolean,
     accentColor: Color,
     onAccentColor: Color,
     coverArtUrlProvider: (String?) -> String?,
     onAlbumClick: (String) -> Unit,
+    onAlbumLongClick: (Album) -> Unit,
     onSyncClick: () -> Unit,
     contentBottomPadding: Dp
 ) {
@@ -921,6 +1023,7 @@ private fun AlbumsGridTab(
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
+        state = gridState,
         modifier = Modifier
             .fillMaxSize()
             .testTag("library_albums_grid"),
@@ -942,6 +1045,7 @@ private fun AlbumsGridTab(
                 album = album,
                 coverArtUrl = coverArtUrlProvider(album.coverArtId),
                 onClick = { onAlbumClick(album.id) },
+                onLongClick = { onAlbumLongClick(album) },
                 artworkSize = null,
                 showYear = true,
                 testTagPrefix = "library_album"
@@ -953,6 +1057,7 @@ private fun AlbumsGridTab(
 @Composable
 private fun ArtistsListTab(
     artists: List<Artist>,
+    listState: LazyListState,
     syncDiagnostic: LibrarySyncDiagnostic?,
     isSyncing: Boolean,
     accentColor: Color,
@@ -979,6 +1084,7 @@ private fun ArtistsListTab(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .testTag("library_artists_list"),
@@ -1071,6 +1177,7 @@ private fun ArtistRow(
 @Composable
 private fun SongsListTab(
     songs: List<Song>,
+    listState: LazyListState,
     selectedGenre: String?,
     syncDiagnostic: LibrarySyncDiagnostic?,
     isSyncing: Boolean,
@@ -1122,6 +1229,7 @@ private fun SongsListTab(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .testTag(listTestTag),
@@ -1276,6 +1384,7 @@ private fun SongsListTab(
 @Composable
 private fun PlaylistsListTab(
     playlists: List<Playlist>,
+    listState: LazyListState,
     syncDiagnostic: LibrarySyncDiagnostic?,
     isSyncing: Boolean,
     accentColor: Color,
@@ -1311,6 +1420,7 @@ private fun PlaylistsListTab(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .testTag("library_playlists_list"),
@@ -1476,6 +1586,7 @@ private fun PlaylistRow(
 @Composable
 private fun GenresListTab(
     genres: List<Genre>,
+    listState: LazyListState,
     syncDiagnostic: LibrarySyncDiagnostic?,
     isSyncing: Boolean,
     accentColor: Color,
@@ -1501,6 +1612,7 @@ private fun GenresListTab(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .testTag("library_genres_list"),

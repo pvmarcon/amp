@@ -30,12 +30,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
@@ -544,6 +546,8 @@ fun PlaylistDetailScreen(
     playlistId: String,
     onBack: () -> Unit,
     contentBottomPadding: Dp = 0.dp,
+    onAlbumClick: (String) -> Unit = {},
+    onArtistClick: (String) -> Unit = {},
     viewModel: PlaylistDetailViewModel = hiltViewModel()
 ) {
     LaunchedEffect(playlistId) {
@@ -880,6 +884,18 @@ fun PlaylistDetailScreen(
                 selectedSongForMenu = null
                 songForPlaylistPicker = song
             },
+            onGoToAlbum = song.albumId?.takeIf { it.isNotBlank() }?.let { albumId ->
+                {
+                    selectedSongForMenu = null
+                    onAlbumClick(albumId)
+                }
+            },
+            onGoToArtist = song.artistId?.takeIf { it.isNotBlank() }?.let { artistId ->
+                {
+                    selectedSongForMenu = null
+                    onArtistClick(artistId)
+                }
+            },
             onToggleDownload = {
                 selectedSongForMenu = null
                 viewModel.toggleSongDownload(song, showMessage)
@@ -1169,6 +1185,8 @@ private fun TrackActionSheet(
     onStartInstantMix: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onToggleDownload: () -> Unit,
+    onGoToAlbum: (() -> Unit)? = null,
+    onGoToArtist: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null
 ) {
     ModalBottomSheet(
@@ -1237,6 +1255,22 @@ private fun TrackActionSheet(
                 onClick = onAddToPlaylist,
                 testTag = "track_sheet_add_playlist"
             )
+            if (onGoToAlbum != null) {
+                TrackSheetActionRow(
+                    icon = Icons.Rounded.Album,
+                    label = "Ir para o álbum",
+                    onClick = onGoToAlbum,
+                    testTag = "track_sheet_go_to_album"
+                )
+            }
+            if (onGoToArtist != null) {
+                TrackSheetActionRow(
+                    icon = Icons.Rounded.Person,
+                    label = "Ir para o artista",
+                    onClick = onGoToArtist,
+                    testTag = "track_sheet_go_to_artist"
+                )
+            }
             TrackSheetActionRow(
                 icon = if (isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
                 label = if (isDownloaded) "Remover download" else "Baixar faixa",

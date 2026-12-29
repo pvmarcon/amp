@@ -1,6 +1,7 @@
 package com.pvmarcon.amp.ui.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -28,6 +31,7 @@ import com.pvmarcon.amp.ui.theme.AmpTextStyles
  * Square album card for horizontal carousels (`artworkSize = 152.dp`) and responsive grids
  * (`artworkSize = null` to fill available column width).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AlbumCard(
     album: Album,
@@ -36,8 +40,10 @@ fun AlbumCard(
     coverArtUrl: String? = null,
     artworkSize: Dp? = 152.dp,
     showYear: Boolean = false,
-    testTagPrefix: String = "album_card"
+    testTagPrefix: String = "album_card",
+    onLongClick: (() -> Unit)? = null
 ) {
+    val haptic = LocalHapticFeedback.current
     val containerModifier = if (artworkSize != null) {
         modifier.width(artworkSize)
     } else {
@@ -61,10 +67,17 @@ fun AlbumCard(
     Column(
         modifier = containerModifier
             .semantics(mergeDescendants = true) {}
-            .clickable(
+            .combinedClickable(
                 role = Role.Button,
                 onClickLabel = "Abrir álbum ${album.title}",
-                onClick = onClick
+                onLongClickLabel = onLongClick?.let { "Mais ações para ${album.title}" },
+                onClick = onClick,
+                onLongClick = onLongClick?.let { cb ->
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        cb()
+                    }
+                }
             )
             .testTag("${testTagPrefix}_${album.id}"),
         verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)

@@ -197,6 +197,38 @@ class LibraryViewModel @Inject constructor(
         playerController.startInstantMix(song)
     }
 
+    fun playAlbum(albumId: String, shuffle: Boolean = false) {
+        viewModelScope.launch {
+            val songs = resolveAlbumSongs(albumId)
+            if (songs.isNotEmpty()) {
+                playSongList(songs, startIndex = 0, shuffled = shuffle)
+            }
+        }
+    }
+
+    fun addAlbumToQueue(albumId: String) {
+        viewModelScope.launch {
+            val songs = resolveAlbumSongs(albumId)
+            songs.forEach { song ->
+                playerController.addToQueue(song)
+            }
+        }
+    }
+
+    fun downloadAlbum(albumId: String) {
+        viewModelScope.launch {
+            offlineRepository.downloadAlbum(albumId)
+        }
+    }
+
+    private suspend fun resolveAlbumSongs(albumId: String): List<Song> {
+        val detailSongs = libraryRepository.getAlbumDetail(albumId).getOrNull()?.songs.orEmpty()
+        if (detailSongs.isNotEmpty()) return detailSongs
+        return uiState.value.songs
+            .filter { it.albumId == albumId }
+            .sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber ?: Int.MAX_VALUE }))
+    }
+
     fun downloadSong(song: Song) {
         viewModelScope.launch {
             offlineRepository.requestDownload(listOf(song.id))

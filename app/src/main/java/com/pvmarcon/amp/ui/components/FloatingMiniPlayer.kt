@@ -5,7 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,7 +30,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +46,7 @@ import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
 import com.pvmarcon.amp.ui.theme.AmpTextStyles
 import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
+import kotlin.math.abs
 
 /**
  * Persistent floating mini-player anchored above the bottom bar.
@@ -66,25 +66,44 @@ fun FloatingMiniPlayer(
     reduceTransparency: Boolean = false
 ) {
     val dynamicColors = LocalDynamicAlbumColors.current
+    val haptic = LocalHapticFeedback.current
     val useGlass = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !reduceTransparency
     val baseSurfaceColor = if (useGlass) AmpColors.GlassRegular else AmpColors.Surface1
     val artworkRadius = remember { AmpRadii.concentricInner(AmpRadii.Medium, 6.dp) }
-    var dragAccumulated by remember { mutableFloatStateOf(0f) }
 
-    val swipeModifier = Modifier.pointerInput(onNext, onPrevious) {
-        detectHorizontalDragGestures(
-            onDragEnd = {
-                val thresholdPx = 72.dp.toPx()
-                if (dragAccumulated <= -thresholdPx) {
-                    onNext()
-                } else if (dragAccumulated >= thresholdPx && onPrevious != null) {
-                    onPrevious()
-                }
-                dragAccumulated = 0f
+    val swipeModifier = Modifier.pointerInput(onExpand, onNext, onPrevious, haptic) {
+        var totalDragX = 0f
+        var totalDragY = 0f
+        detectDragGestures(
+            onDragStart = {
+                totalDragX = 0f
+                totalDragY = 0f
             },
-            onDragCancel = { dragAccumulated = 0f },
-            onHorizontalDrag = { _, dragAmount ->
-                dragAccumulated += dragAmount
+            onDragEnd = {
+                val verticalThresholdPx = 36.dp.toPx()
+                val horizontalThresholdPx = 72.dp.toPx()
+                if (abs(totalDragY) > abs(totalDragX)) {
+                    if (totalDragY <= -verticalThresholdPx) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onExpand()
+                    }
+                } else {
+                    if (totalDragX <= -horizontalThresholdPx) {
+                        onNext()
+                    } else if (totalDragX >= horizontalThresholdPx && onPrevious != null) {
+                        onPrevious()
+                    }
+                }
+                totalDragX = 0f
+                totalDragY = 0f
+            },
+            onDragCancel = {
+                totalDragX = 0f
+                totalDragY = 0f
+            },
+            onDrag = { _, dragAmount ->
+                totalDragX += dragAmount.x
+                totalDragY += dragAmount.y
             }
         )
     }
