@@ -20,12 +20,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -59,6 +64,7 @@ import com.pvmarcon.amp.ui.theme.AmpSpacing
 import com.pvmarcon.amp.ui.theme.AmpTextStyles
 import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun QueueModeContent(
     playbackState: PlaybackState,
@@ -95,6 +101,7 @@ internal fun QueueModeContent(
     val latestUpcomingKeyed by rememberUpdatedState(upcomingKeyed)
     val latestCurrentIndex by rememberUpdatedState(currentIndex)
     val latestOnReorder by rememberUpdatedState(onReorder)
+    val latestOnRemove by rememberUpdatedState(onRemove)
     val rowStepPx = with(LocalDensity.current) {
         (AmpSpacing.TrackRowMinHeight + AmpSpacing.Xs).toPx()
     }
@@ -191,145 +198,196 @@ internal fun QueueModeContent(
                 contentType = { _, _ -> "queue_item" }
             ) { offset, (itemKey, song) ->
                 val actualIndex = currentIndex + 1 + offset
+                val latestActualIndex by rememberUpdatedState(actualIndex)
                 val canMoveUp = actualIndex > currentIndex + 1
                 val canMoveDown = actualIndex < queue.lastIndex
                 val isBeingDragged = draggedItemKey == itemKey
 
-                Row(
+                val dismissState = rememberSwipeToDismissBoxState(
+                    confirmValueChange = { targetValue ->
+                        if (targetValue == SwipeToDismissBoxValue.EndToStart) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            latestOnRemove(latestActualIndex)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                )
+
+                SwipeToDismissBox(
+                    state = dismissState,
+                    enableDismissFromStartToEnd = false,
+                    enableDismissFromEndToStart = !isBeingDragged,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = AmpSpacing.TrackRowMinHeight)
                         .zIndex(if (isBeingDragged) 1f else 0f)
                         .graphicsLayer {
                             translationY = if (isBeingDragged) dragOffsetY else 0f
                             scaleX = if (isBeingDragged) 1.02f else 1f
                             scaleY = if (isBeingDragged) 1.02f else 1f
                             shadowElevation = if (isBeingDragged) 12f else 0f
-                        }
-                        .clip(AmpRadii.MediumShape)
-                        .background(if (isBeingDragged) AmpColors.Surface2 else Color.Transparent)
-                        .semantics {
-                            val actions = mutableListOf<CustomAccessibilityAction>()
-                            if (canMoveUp) {
-                                actions += CustomAccessibilityAction("Mover ${song.title} para cima") {
-                                    onReorder(actualIndex, actualIndex - 1)
-                                    true
+                        },
+                    backgroundContent = {
+                        val isSwipingLeft = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(AmpRadii.MediumShape)
+                                .background(if (isSwipingLeft) AmpColors.ErrorFill else Color.Transparent)
+                                .padding(horizontal = AmpSpacing.Md),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            if (isSwipingLeft) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = AmpColors.TextPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = "Remover",
+                                        style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
+                                        color = AmpColors.TextPrimary
+                                    )
                                 }
                             }
-                            if (canMoveDown) {
-                                actions += CustomAccessibilityAction("Mover ${song.title} para baixo") {
-                                    onReorder(actualIndex, actualIndex + 1)
-                                    true
-                                }
-                            }
-                            actions += CustomAccessibilityAction("Remover ${song.title} da fila") {
-                                onRemove(actualIndex)
-                                true
-                            }
-                            customActions = actions
                         }
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = "Tocar ${song.title}",
-                            onClick = { onPlayIndex(actualIndex) }
-                        )
-                        .padding(vertical = AmpSpacing.Xxs)
-                        .testTag("queue_item_$actualIndex"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
+                    }
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(AmpSpacing.TouchTargetMin)
-                            .pointerInput(itemKey) {
-                                detectDragGestures(
-                                    onDragStart = {
-                                        draggedItemKey = itemKey
-                                        dragOffsetY = 0f
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    },
-                                    onDragEnd = {
-                                        draggedItemKey = null
-                                        dragOffsetY = 0f
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    },
-                                    onDragCancel = {
-                                        draggedItemKey = null
-                                        dragOffsetY = 0f
-                                    },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        dragOffsetY += dragAmount.y
-                                        val items = latestUpcomingKeyed
-                                        val fromOffset = items.indexOfFirst { it.first == itemKey }
-                                        if (fromOffset < 0) return@detectDragGestures
-                                        val threshold = rowStepPx * 0.55f
-                                        if (dragOffsetY > threshold && fromOffset < items.lastIndex) {
-                                            val fromActual = latestCurrentIndex + 1 + fromOffset
-                                            latestOnReorder(fromActual, fromActual + 1)
-                                            dragOffsetY -= rowStepPx
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        } else if (dragOffsetY < -threshold && fromOffset > 0) {
-                                            val fromActual = latestCurrentIndex + 1 + fromOffset
-                                            latestOnReorder(fromActual, fromActual - 1)
-                                            dragOffsetY += rowStepPx
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = AmpSpacing.TrackRowMinHeight)
+                            .clip(AmpRadii.MediumShape)
+                            .background(if (isBeingDragged) AmpColors.Surface2 else Color.Transparent)
+                            .semantics {
+                                val actions = mutableListOf<CustomAccessibilityAction>()
+                                if (canMoveUp) {
+                                    actions += CustomAccessibilityAction("Mover ${song.title} para cima") {
+                                        onReorder(actualIndex, actualIndex - 1)
+                                        true
                                     }
-                                )
+                                }
+                                if (canMoveDown) {
+                                    actions += CustomAccessibilityAction("Mover ${song.title} para baixo") {
+                                        onReorder(actualIndex, actualIndex + 1)
+                                        true
+                                    }
+                                }
+                                actions += CustomAccessibilityAction("Remover ${song.title} da fila") {
+                                    onRemove(actualIndex)
+                                    true
+                                }
+                                customActions = actions
                             }
-                            .testTag("queue_item_${actualIndex}_drag"),
-                        contentAlignment = Alignment.Center
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "Tocar ${song.title}",
+                                onClick = { onPlayIndex(actualIndex) }
+                            )
+                            .padding(vertical = AmpSpacing.Xxs)
+                            .testTag("queue_item_$actualIndex"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DragHandle,
-                            contentDescription = "Arrastar ${song.title} para reordenar",
-                            tint = if (isBeingDragged) dynamicColors.accent else AmpColors.TextTertiary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                        Box(
+                            modifier = Modifier
+                                .size(AmpSpacing.TouchTargetMin)
+                                .pointerInput(itemKey) {
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            draggedItemKey = itemKey
+                                            dragOffsetY = 0f
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        onDragEnd = {
+                                            draggedItemKey = null
+                                            dragOffsetY = 0f
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        },
+                                        onDragCancel = {
+                                            draggedItemKey = null
+                                            dragOffsetY = 0f
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffsetY += dragAmount.y
+                                            val items = latestUpcomingKeyed
+                                            val fromOffset = items.indexOfFirst { it.first == itemKey }
+                                            if (fromOffset < 0) return@detectDragGestures
+                                            val threshold = rowStepPx * 0.55f
+                                            if (dragOffsetY > threshold && fromOffset < items.lastIndex) {
+                                                val fromActual = latestCurrentIndex + 1 + fromOffset
+                                                latestOnReorder(fromActual, fromActual + 1)
+                                                dragOffsetY -= rowStepPx
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            } else if (dragOffsetY < -threshold && fromOffset > 0) {
+                                                val fromActual = latestCurrentIndex + 1 + fromOffset
+                                                latestOnReorder(fromActual, fromActual - 1)
+                                                dragOffsetY += rowStepPx
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        }
+                                    )
+                                }
+                                .testTag("queue_item_${actualIndex}_drag"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DragHandle,
+                                contentDescription = "Arrastar ${song.title} para reordenar",
+                                tint = if (isBeingDragged) dynamicColors.accent else AmpColors.TextTertiary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
 
-                    ArtworkImage(
-                        coverArtId = song.coverArtId,
-                        coverArtUrl = coverArtUrlBuilder(song.coverArtId),
-                        contentDescription = null,
-                        cornerRadius = AmpRadii.Small,
-                        modifier = Modifier.size(44.dp)
-                    )
+                        ArtworkImage(
+                            coverArtId = song.coverArtId,
+                            coverArtUrl = coverArtUrlBuilder(song.coverArtId),
+                            contentDescription = null,
+                            cornerRadius = AmpRadii.Small,
+                            modifier = Modifier.size(44.dp)
+                        )
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = AmpSpacing.Xxs)
-                    ) {
-                        Text(
-                            text = song.title,
-                            style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.Medium),
-                            color = AmpColors.TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = song.artist,
-                            style = AmpTextStyles.Footnote,
-                            color = AmpColors.TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = AmpSpacing.Xxs)
+                        ) {
+                            Text(
+                                text = song.title,
+                                style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.Medium),
+                                color = AmpColors.TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = song.artist,
+                                style = AmpTextStyles.Footnote,
+                                color = AmpColors.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
 
-                    IconButton(
-                        onClick = { onRemove(actualIndex) },
-                        modifier = Modifier
-                            .size(AmpSpacing.TouchTargetMin)
-                            .testTag("queue_item_${actualIndex}_remove")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Remover ${song.title} da fila",
-                            tint = AmpColors.TextSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        IconButton(
+                            onClick = { onRemove(actualIndex) },
+                            modifier = Modifier
+                                .size(AmpSpacing.TouchTargetMin)
+                                .testTag("queue_item_${actualIndex}_remove")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Remover ${song.title} da fila",
+                                tint = AmpColors.TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }

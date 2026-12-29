@@ -1,7 +1,5 @@
 package com.pvmarcon.amp.ui.screens.player
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -11,14 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -49,9 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -65,15 +59,12 @@ import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.domain.model.RepeatMode
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.model.SyncedLyrics
-import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.components.formatDurationMs
 import com.pvmarcon.amp.ui.theme.AmpColors
-import com.pvmarcon.amp.ui.theme.AmpMotion
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
 import com.pvmarcon.amp.ui.theme.AmpTextStyles
 import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
-import com.pvmarcon.amp.ui.theme.LocalReducedMotion
 import com.pvmarcon.amp.ui.theme.tabular
 
 @Composable
@@ -94,18 +85,14 @@ internal fun PlayerModeContent(
     onStartInstantMix: () -> Unit,
     onOpenSleepTimer: () -> Unit,
     onOpenShare: () -> Unit,
-    onExpandLyrics: () -> Unit
+    onExpandLyrics: () -> Unit,
+    onOpenAlbum: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenTrackMenu: () -> Unit
 ) {
     val dynamicColors = LocalDynamicAlbumColors.current
-    val reducedMotion = LocalReducedMotion.current
     val haptics = LocalHapticFeedback.current
     val scrollState = rememberScrollState()
-
-    val artworkScale by animateFloatAsState(
-        targetValue = if (playbackState.isPlaying) 1.0f else 0.88f,
-        animationSpec = if (reducedMotion) snap() else AmpMotion.standardSpring(),
-        label = "artwork_scale"
-    )
 
     val durationMs = playbackState.durationMs.coerceAtLeast(1L)
     var isDragging by remember(song.id) { mutableStateOf(false) }
@@ -126,55 +113,82 @@ internal fun PlayerModeContent(
     ) {
         Spacer(modifier = Modifier.height(AmpSpacing.Sm))
 
-        // Large square artwork with smooth scale animation in graphicsLayer
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            ArtworkImage(
-                coverArtId = song.coverArtId,
-                coverArtUrl = coverArtUrl,
-                contentDescription = "Capa de ${song.album}",
-                cornerRadius = AmpRadii.Large,
-                modifier = Modifier
-                    .widthIn(max = 320.dp)
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .graphicsLayer {
-                        scaleX = artworkScale
-                        scaleY = artworkScale
-                    }
-                    .shadow(elevation = 24.dp, shape = AmpRadii.LargeShape)
-            )
-        }
+        // Large square artwork with swipe, double-tap favorite burst, and long-press menu
+        NowPlayingArtworkGestureBox(
+            song = song,
+            coverArtUrl = coverArtUrl,
+            isPlaying = playbackState.isPlaying,
+            onSkipNext = onSkipNext,
+            onSkipPrevious = onSkipPrevious,
+            onToggleStar = onToggleStar,
+            onOpenTrackMenu = onOpenTrackMenu
+        )
 
-        Spacer(modifier = Modifier.height(AmpSpacing.Lg))
+        Spacer(modifier = Modifier.height(AmpSpacing.Md))
 
-        // Track title, artist, and favorite button
+        // Track title (links to album), artist (links to artist), and favorite button
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = song.title,
-                    style = AmpTextStyles.Title2,
-                    color = AmpColors.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee()
-                )
-                Text(
-                    text = song.artist,
-                    style = AmpTextStyles.Callout,
-                    color = AmpColors.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Column(modifier = Modifier.weight(1f)) {
+                val albumId = song.albumId
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                        .then(
+                            if (albumId != null) {
+                                Modifier.clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Ir para o álbum ${song.album}"
+                                ) { onOpenAlbum(albumId) }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(bottom = 2.dp)
+                        .testTag("now_playing_title_link"),
+                    contentAlignment = Alignment.BottomStart
+                ) {
+                    Text(
+                        text = song.title,
+                        style = AmpTextStyles.Title2,
+                        color = AmpColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee()
+                    )
+                }
+
+                val artistId = song.artistId
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
+                        .then(
+                            if (artistId != null) {
+                                Modifier.clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Ir para o artista ${song.artist}"
+                                ) { onOpenArtist(artistId) }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(top = 2.dp)
+                        .testTag("now_playing_artist_link"),
+                    contentAlignment = Alignment.TopStart
+                ) {
+                    Text(
+                        text = song.artist,
+                        style = AmpTextStyles.Callout,
+                        color = AmpColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             IconButton(
@@ -199,7 +213,7 @@ internal fun PlayerModeContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(AmpSpacing.Xs))
+        Spacer(modifier = Modifier.height(AmpSpacing.Xxs))
 
         // Scrubber and tabular timestamps with active quality badge
         Column(modifier = Modifier.fillMaxWidth()) {

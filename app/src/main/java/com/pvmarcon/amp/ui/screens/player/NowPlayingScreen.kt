@@ -2,70 +2,53 @@ package com.pvmarcon.amp.ui.screens.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.parser.LrcParser
-import com.pvmarcon.amp.ui.components.AudioQualityBadge
 import com.pvmarcon.amp.ui.share.ShareCardBottomSheet
 import com.pvmarcon.amp.ui.share.ShareCardData
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpMotion
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
-import com.pvmarcon.amp.ui.theme.AmpTextStyles
 import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
 import com.pvmarcon.amp.ui.theme.LocalReducedMotion
-import com.pvmarcon.amp.ui.theme.tabular
 import kotlinx.coroutines.launch
 
 enum class NowPlayingMode {
@@ -77,20 +60,32 @@ enum class NowPlayingMode {
 fun NowPlayingScreen(
     onCollapse: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenAlbum: (String) -> Unit = {},
+    onOpenArtist: (String) -> Unit = {},
     viewModel: NowPlayingViewModel = hiltViewModel()
 ) {
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val lyricsState by viewModel.lyricsState.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val downloadedSongIds by viewModel.downloadedSongIds.collectAsStateWithLifecycle()
     val dynamicColors = LocalDynamicAlbumColors.current
     val reducedMotion = LocalReducedMotion.current
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
     val song = playbackState.currentSong ?: return
 
     var activeMode by remember { mutableStateOf(NowPlayingMode.PLAYER) }
     var isLyricsExpanded by rememberSaveable { mutableStateOf(false) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
+    var showTrackMenuSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+
+    val dragOffsetY = remember { Animatable(0f) }
+    val dismissThresholdPx = with(density) { 120.dp.toPx() }
+    val dismissVelocityPx = with(density) { 750.dp.toPx() }
+    val latestOnCollapse by rememberUpdatedState(onCollapse)
 
     BackHandler(enabled = isLyricsExpanded) {
         isLyricsExpanded = false
@@ -107,9 +102,57 @@ fun NowPlayingScreen(
         }
     }
 
+    val swipeDownModifier = Modifier.pointerInput(reducedMotion) {
+        val velocityTracker = VelocityTracker()
+        detectVerticalDragGestures(
+            onDragStart = {
+                velocityTracker.resetTracking()
+            },
+            onVerticalDrag = { change, dragAmount ->
+                if (dragAmount > 0f || dragOffsetY.value > 0f) {
+                    change.consume()
+                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                    coroutineScope.launch {
+                        dragOffsetY.snapTo((dragOffsetY.value + dragAmount).coerceAtLeast(0f))
+                    }
+                }
+            },
+            onDragEnd = {
+                val velocityY = velocityTracker.calculateVelocity().y
+                val shouldCollapse = dragOffsetY.value >= dismissThresholdPx ||
+                    (dragOffsetY.value > 24f && velocityY >= dismissVelocityPx)
+                if (shouldCollapse) {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    latestOnCollapse()
+                    coroutineScope.launch { dragOffsetY.snapTo(0f) }
+                } else {
+                    coroutineScope.launch {
+                        if (reducedMotion) {
+                            dragOffsetY.snapTo(0f)
+                        } else {
+                            dragOffsetY.animateTo(0f, animationSpec = AmpMotion.standardSpring())
+                        }
+                    }
+                }
+            },
+            onDragCancel = {
+                coroutineScope.launch {
+                    if (reducedMotion) {
+                        dragOffsetY.snapTo(0f)
+                    } else {
+                        dragOffsetY.animateTo(0f, animationSpec = AmpMotion.standardSpring())
+                    }
+                }
+            }
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer {
+                translationY = dragOffsetY.value.coerceAtLeast(0f)
+            }
             .drawBehind {
                 drawRect(
                     brush = Brush.verticalGradient(
@@ -148,12 +191,14 @@ fun NowPlayingScreen(
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Top bar with collapse chevron, album title, and audio quality badge
+                    // Top bar with grabber, collapse chevron, clickable album title, and More button
                     NowPlayingTopBar(
                         albumTitle = song.album,
                         song = song,
-                        activeQualityLabel = playbackState.activeQualityLabel,
-                        onCollapse = onCollapse
+                        onCollapse = onCollapse,
+                        onOpenAlbum = onOpenAlbum,
+                        onOpenTrackMenu = { showTrackMenuSheet = true },
+                        modifier = swipeDownModifier
                     )
 
                     // Main content area switching between Player (with inline Lyrics Card) and Queue
@@ -196,7 +241,10 @@ fun NowPlayingScreen(
                                     },
                                     onOpenSleepTimer = { showSleepTimerSheet = true },
                                     onOpenShare = { showShareSheet = true },
-                                    onExpandLyrics = { isLyricsExpanded = true }
+                                    onExpandLyrics = { isLyricsExpanded = true },
+                                    onOpenAlbum = onOpenAlbum,
+                                    onOpenArtist = onOpenArtist,
+                                    onOpenTrackMenu = { showTrackMenuSheet = true }
                                 )
 
                                 NowPlayingMode.QUEUE -> QueueModeContent(
@@ -266,163 +314,60 @@ fun NowPlayingScreen(
             onCreateShareLink = { viewModel.createSongShareUrl(song) }
         )
     }
-}
 
-@Composable
-private fun NowPlayingTopBar(
-    albumTitle: String,
-    song: Song,
-    activeQualityLabel: String?,
-    onCollapse: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AmpSpacing.Sm, vertical = AmpSpacing.Xs),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(
-            onClick = onCollapse,
-            modifier = Modifier
-                .size(AmpSpacing.TouchTargetMin)
-                .testTag("now_playing_collapse")
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = "Minimizar reprodutor",
-                tint = AmpColors.TextPrimary,
-                modifier = Modifier.size(30.dp)
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = AmpSpacing.Xs),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "Tocando de",
-                style = AmpTextStyles.Caption1,
-                color = AmpColors.TextSecondary,
-                maxLines = 1
-            )
-            Text(
-                text = albumTitle.ifBlank { song.artist },
-                style = AmpTextStyles.Footnote.copy(fontWeight = FontWeight.SemiBold),
-                color = AmpColors.TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Box(
-            modifier = Modifier.defaultMinSize(minWidth = AmpSpacing.TouchTargetMin),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            if (activeQualityLabel?.startsWith("Offline", ignoreCase = true) == true) {
-                ActiveQualityBadge(label = "OFFLINE")
-            } else {
-                AudioQualityBadge(quality = song.quality, compact = true)
+    if (showTrackMenuSheet) {
+        NowPlayingTrackMenuSheet(
+            song = song,
+            coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 200),
+            playlists = playlists,
+            isDownloaded = song.id in downloadedSongIds,
+            onDismiss = { showTrackMenuSheet = false },
+            onGoToAlbum = { albumId ->
+                showTrackMenuSheet = false
+                onOpenAlbum(albumId)
+            },
+            onGoToArtist = { artistId ->
+                showTrackMenuSheet = false
+                onOpenArtist(artistId)
+            },
+            onAddToPlaylist = { playlist ->
+                showTrackMenuSheet = false
+                coroutineScope.launch {
+                    val result = viewModel.addCurrentSongToPlaylist(playlist.id)
+                    if (result.isSuccess) {
+                        showFeedback("Adicionada à playlist \"${playlist.name}\"")
+                    } else {
+                        showFeedback("Não foi possível adicionar à playlist")
+                    }
+                }
+            },
+            onStartInstantMix = {
+                showTrackMenuSheet = false
+                viewModel.startInstantMix()
+                showFeedback("Estação criada com base em \"${song.title}\"")
+            },
+            onDownload = {
+                showTrackMenuSheet = false
+                coroutineScope.launch {
+                    val result = viewModel.downloadCurrentSong()
+                    if (result.isSuccess) {
+                        showFeedback("Download iniciado")
+                    } else {
+                        showFeedback("Não foi possível iniciar o download")
+                    }
+                }
+            },
+            onRemoveDownload = {
+                showTrackMenuSheet = false
+                coroutineScope.launch {
+                    val result = viewModel.removeCurrentSongDownload()
+                    if (result.isSuccess) {
+                        showFeedback("Download removido")
+                    } else {
+                        showFeedback("Não foi possível remover o download")
+                    }
+                }
             }
-        }
-    }
-}
-
-@Composable
-internal fun ActiveQualityBadge(
-    label: String,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .clip(AmpRadii.PillShape)
-            .background(AmpColors.Surface2)
-            .border(width = 1.dp, color = AmpColors.Hairline, shape = AmpRadii.PillShape)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = AmpTextStyles.Caption2.tabular(),
-            color = AmpColors.TextSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun NowPlayingModeBar(
-    activeMode: NowPlayingMode,
-    onSelectMode: (NowPlayingMode) -> Unit
-) {
-    val dynamicColors = LocalDynamicAlbumColors.current
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Sm),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ModeTabButton(
-            icon = Icons.Rounded.Album,
-            label = "Player",
-            isSelected = activeMode == NowPlayingMode.PLAYER,
-            accentColor = dynamicColors.accent,
-            onClick = { onSelectMode(NowPlayingMode.PLAYER) },
-            testTag = "now_playing_tab_player"
-        )
-        ModeTabButton(
-            icon = Icons.AutoMirrored.Rounded.QueueMusic,
-            label = "Fila",
-            isSelected = activeMode == NowPlayingMode.QUEUE,
-            accentColor = dynamicColors.accent,
-            onClick = { onSelectMode(NowPlayingMode.QUEUE) },
-            testTag = "now_playing_tab_queue"
-        )
-    }
-}
-
-@Composable
-private fun ModeTabButton(
-    icon: ImageVector,
-    label: String,
-    isSelected: Boolean,
-    accentColor: Color,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    val tint = if (isSelected) accentColor else AmpColors.TextSecondary
-    val bgColor = if (isSelected) accentColor.copy(alpha = 0.14f) else Color.Transparent
-
-    Row(
-        modifier = Modifier
-            .defaultMinSize(minWidth = AmpSpacing.TouchTargetMin, minHeight = AmpSpacing.TouchTargetMin)
-            .clip(AmpRadii.PillShape)
-            .background(bgColor)
-            .semantics(mergeDescendants = true) {
-                selected = isSelected
-            }
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Xs)
-            .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(20.dp)
-        )
-        Text(
-            text = label,
-            style = AmpTextStyles.Footnote.copy(
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-            ),
-            color = tint
         )
     }
 }
