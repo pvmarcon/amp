@@ -20,6 +20,7 @@ import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.PlaybackSourceResolver
 import com.pvmarcon.amp.domain.repository.ServerRepository
+import com.pvmarcon.amp.domain.repository.TasteRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,7 @@ class AmpPlayerController @Inject constructor(
     private val playbackSourceResolver: PlaybackSourceResolver,
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository,
+    private val tasteRepository: TasteRepository,
     private val networkMonitor: NetworkMonitor,
     private val nextTrackPreloader: NextTrackPreloader
 ) {
@@ -75,6 +77,7 @@ class AmpPlayerController @Inject constructor(
 
     private var scrobbledSongId: String? = null
     private var hasSubmittedScrobble: Boolean = false
+    private var lastPlayedSongId: String? = null
 
     init {
         scope.launch {
@@ -217,6 +220,7 @@ class AmpPlayerController @Inject constructor(
             scope.launch(Dispatchers.IO) {
                 runCatching { libraryRepository.scrobble(nextSong.id, submission = false) }
             }
+            recordTastePlay(nextSong)
 
             // Trim already-played media items before current index to keep lookahead bounded
             val currentIdx = controller.currentMediaItemIndex
@@ -312,12 +316,26 @@ class AmpPlayerController @Inject constructor(
     }
 
     fun skipNext() {
+        val skippedSong = queueState.currentSong
+        val skippedPositionMs = _playbackState.value.positionMs
         val nextIdx = QueueManager.nextIndex(
             currentIndex = queueState.currentIndex,
             size = queueState.queue.size,
             repeatMode = queueState.repeatMode,
             isManualSkip = true
         ) ?: return
+
+        if (skippedSong != null && skippedPositionMs in EARLY_SKIP_MIN_MS..EARLY_SKIP_MAX_MS) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    tasteRepository.recordEarlySkip(skippedSong)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    // Non-fatal local taste telemetry failure
+                }
+            }
+        }
 
         queueState = QueueManager.selectIndex(queueState, nextIdx)
         syncQueueToState()
@@ -426,6 +444,14 @@ class AmpPlayerController @Inject constructor(
                     queueState = QueueManager.updateSongStar(queueState, current.id, current.isStarred)
                     syncQueueToState()
                 }
+            } else {
+                try {
+                    tasteRepository.recordSongStarred(current, newStarred)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    // Non-fatal local taste telemetry failure
+                }
             }
         }
     }
@@ -523,6 +549,7 @@ class AmpPlayerController @Inject constructor(
         scope.launch(Dispatchers.IO) {
             runCatching { libraryRepository.scrobble(song.id, submission = false) }
         }
+        recordTastePlay(song)
 
         loadTrackJob = scope.launch {
             val networkType = networkMonitor.networkType.value
@@ -848,6 +875,7 @@ class AmpPlayerController @Inject constructor(
         mediaController?.clearMediaItems()
         scrobbledSongId = null
         hasSubmittedScrobble = false
+        lastPlayedSongId = null
         _playbackState.update {
             it.copy(
                 currentSong = null,
@@ -859,6 +887,20 @@ class AmpPlayerController @Inject constructor(
                 durationMs = 0L,
                 activeQualityLabel = null
             )
+        }
+    }
+
+    private fun recordTastePlay(song: Song) {
+        val previousSongId = lastPlayedSongId
+        lastPlayedSongId = song.id
+        scope.launch(Dispatchers.IO) {
+            try {
+                tasteRepository.recordSongPlayed(song, previousSongId)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                // Non-fatal local taste telemetry failure
+            }
         }
     }
 
@@ -923,6 +965,8 @@ class AmpPlayerController @Inject constructor(
         const val TICK_INTERVAL_MS = 250L
         const val PREVIOUS_RESTART_THRESHOLD_MS = 3_000L
         const val SCROBBLE_THRESHOLD_MS = 30_000L
+        const val EARLY_SKIP_MIN_MS = 1_000L
+        const val EARLY_SKIP_MAX_MS = 15_000L
     }
 }
 

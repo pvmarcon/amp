@@ -196,3 +196,29 @@ interface GenreDao {
         upsertAll(genres)
     }
 }
+
+@Dao
+interface TasteDao {
+
+    @Query("SELECT * FROM taste_edges")
+    fun observeAll(): Flow<List<TasteEdgeEntity>>
+
+    @Query(
+        """
+        SELECT * FROM taste_edges
+        WHERE sourceId = :sourceId AND targetId = :targetId AND relationType = :relationType
+        LIMIT 1
+        """
+    )
+    suspend fun getEdge(
+        sourceId: String,
+        targetId: String,
+        relationType: String
+    ): TasteEdgeEntity?
+
+    @Upsert
+    suspend fun upsert(edge: TasteEdgeEntity)
+
+    @Query("DELETE FROM taste_edges")
+    suspend fun deleteAll()
+}

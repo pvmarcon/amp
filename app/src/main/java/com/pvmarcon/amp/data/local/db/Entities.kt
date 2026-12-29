@@ -10,6 +10,8 @@ import com.pvmarcon.amp.domain.model.Genre
 import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.ReplayGainInfo
 import com.pvmarcon.amp.domain.model.Song
+import com.pvmarcon.amp.domain.model.TasteEdge
+import com.pvmarcon.amp.domain.model.TasteRelationType
 
 @Entity(tableName = "songs")
 data class SongEntity(
@@ -92,6 +94,18 @@ data class GenreEntity(
     @PrimaryKey val name: String,
     val songCount: Int,
     val albumCount: Int
+)
+
+@Entity(
+    tableName = "taste_edges",
+    primaryKeys = ["sourceId", "targetId", "relationType"]
+)
+data class TasteEdgeEntity(
+    val sourceId: String,
+    val targetId: String,
+    val relationType: String,
+    val weight: Double,
+    val updatedAtMs: Long
 )
 
 fun SongEntity.toDomain(): Song {
@@ -263,5 +277,26 @@ fun Genre.toEntity(): GenreEntity {
         name = name,
         songCount = songCount,
         albumCount = albumCount
+    )
+}
+
+fun TasteEdgeEntity.toDomain(): TasteEdge? {
+    val parsedType = runCatching { TasteRelationType.valueOf(relationType) }.getOrNull() ?: return null
+    return TasteEdge(
+        sourceId = sourceId,
+        targetId = targetId,
+        relationType = parsedType,
+        weight = weight,
+        updatedAtMs = updatedAtMs
+    )
+}
+
+fun TasteEdge.toEntity(): TasteEdgeEntity {
+    return TasteEdgeEntity(
+        sourceId = sourceId,
+        targetId = targetId,
+        relationType = relationType.name,
+        weight = weight,
+        updatedAtMs = updatedAtMs
     )
 }

@@ -9,6 +9,7 @@ import com.pvmarcon.amp.data.local.db.GenreDao
 import com.pvmarcon.amp.data.local.db.LyricsDao
 import com.pvmarcon.amp.data.local.db.PlaylistDao
 import com.pvmarcon.amp.data.local.db.SongDao
+import com.pvmarcon.amp.data.local.db.TasteDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -51,4 +52,7 @@ object DatabaseModule {
 
     @Provides
     fun provideGenreDao(database: AmpDatabase): GenreDao = database.genreDao()
+
+    @Provides
+    fun provideTasteDao(database: AmpDatabase): TasteDao = database.tasteDao()
 }

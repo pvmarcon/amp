@@ -10,9 +10,10 @@ import androidx.room.RoomDatabase
         AlbumEntity::class,
         ArtistEntity::class,
         PlaylistEntity::class,
-        GenreEntity::class
+        GenreEntity::class,
+        TasteEdgeEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AmpDatabase : RoomDatabase() {
@@ -22,4 +23,5 @@ abstract class AmpDatabase : RoomDatabase() {
     abstract fun artistDao(): ArtistDao
     abstract fun playlistDao(): PlaylistDao
     abstract fun genreDao(): GenreDao
+    abstract fun tasteDao(): TasteDao
 }
