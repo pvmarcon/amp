@@ -1,7 +1,9 @@
 package com.pvmarcon.amp.ui.screens.player
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.SleepTimerMode
@@ -12,7 +14,9 @@ import com.pvmarcon.amp.domain.repository.LyricsRepository
 import com.pvmarcon.amp.domain.repository.OfflineRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.player.AmpPlayerController
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +35,7 @@ data class LyricsUiState(
 
 @HiltViewModel
 class NowPlayingViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val playerController: AmpPlayerController,
     private val lyricsRepository: LyricsRepository,
     private val serverRepository: ServerRepository,
@@ -57,6 +62,14 @@ class NowPlayingViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptySet()
+        )
+
+    val isDemoMode: StateFlow<Boolean> = serverRepository.serverConfig
+        .map { config -> config?.isDemoMode == true }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false
         )
 
     init {
@@ -114,19 +127,31 @@ class NowPlayingViewModel @Inject constructor(
 
     suspend fun addCurrentSongToPlaylist(playlistId: String): Result<Unit> {
         val song = playbackState.value.currentSong
-            ?: return Result.failure(IllegalStateException("Nenhuma faixa em reprodução"))
+            ?: return Result.failure(
+                IllegalStateException(
+                    AppLocaleHelper.localizedContext(appContext).getString(R.string.ps_now_playing_no_track_playing)
+                )
+            )
         return libraryRepository.addSongsToPlaylist(playlistId, listOf(song.id))
     }
 
     suspend fun downloadCurrentSong(): Result<Unit> {
         val song = playbackState.value.currentSong
-            ?: return Result.failure(IllegalStateException("Nenhuma faixa em reprodução"))
+            ?: return Result.failure(
+                IllegalStateException(
+                    AppLocaleHelper.localizedContext(appContext).getString(R.string.ps_now_playing_no_track_playing)
+                )
+            )
         return offlineRepository.requestDownload(listOf(song.id))
     }
 
     suspend fun removeCurrentSongDownload(): Result<Unit> {
         val song = playbackState.value.currentSong
-            ?: return Result.failure(IllegalStateException("Nenhuma faixa em reprodução"))
+            ?: return Result.failure(
+                IllegalStateException(
+                    AppLocaleHelper.localizedContext(appContext).getString(R.string.ps_now_playing_no_track_playing)
+                )
+            )
         return offlineRepository.removeDownload(listOf(song.id))
     }
 

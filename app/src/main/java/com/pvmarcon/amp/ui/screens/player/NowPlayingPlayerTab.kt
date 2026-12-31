@@ -50,11 +50,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.domain.model.RepeatMode
 import com.pvmarcon.amp.domain.model.Song
@@ -86,6 +88,7 @@ internal fun PlayerModeContent(
     onOpenSleepTimer: () -> Unit,
     onOpenShare: () -> Unit,
     onExpandLyrics: () -> Unit,
+    onShareLyrics: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenTrackMenu: () -> Unit
@@ -134,6 +137,7 @@ internal fun PlayerModeContent(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 val albumId = song.albumId
+                val goToAlbumLabel = stringResource(R.string.ps_now_playing_go_to_album_cd, song.album)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -142,7 +146,7 @@ internal fun PlayerModeContent(
                             if (albumId != null) {
                                 Modifier.clickable(
                                     role = Role.Button,
-                                    onClickLabel = "Ir para o álbum ${song.album}"
+                                    onClickLabel = goToAlbumLabel
                                 ) { onOpenAlbum(albumId) }
                             } else {
                                 Modifier
@@ -163,6 +167,7 @@ internal fun PlayerModeContent(
                 }
 
                 val artistId = song.artistId
+                val goToArtistLabel = stringResource(R.string.ps_now_playing_go_to_artist_cd, song.artist)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -171,7 +176,7 @@ internal fun PlayerModeContent(
                             if (artistId != null) {
                                 Modifier.clickable(
                                     role = Role.Button,
-                                    onClickLabel = "Ir para o artista ${song.artist}"
+                                    onClickLabel = goToArtistLabel
                                 ) { onOpenArtist(artistId) }
                             } else {
                                 Modifier
@@ -203,9 +208,9 @@ internal fun PlayerModeContent(
                 Icon(
                     imageVector = if (song.isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                     contentDescription = if (song.isStarred) {
-                        "Remover dos favoritos"
+                        stringResource(R.string.ps_now_playing_remove_favorite_cd)
                     } else {
-                        "Adicionar aos favoritos"
+                        stringResource(R.string.ps_now_playing_add_favorite_cd)
                     },
                     tint = if (song.isStarred) dynamicColors.accent else AmpColors.TextSecondary,
                     modifier = Modifier.size(26.dp)
@@ -277,9 +282,9 @@ internal fun PlayerModeContent(
             TransportToggleButton(
                 icon = Icons.Rounded.Shuffle,
                 contentDescription = if (playbackState.shuffleEnabled) {
-                    "Desativar modo aleatório"
+                    stringResource(R.string.ps_now_playing_shuffle_off_cd)
                 } else {
-                    "Ativar modo aleatório"
+                    stringResource(R.string.ps_now_playing_shuffle_on_cd)
                 },
                 isActive = playbackState.shuffleEnabled,
                 activeColor = dynamicColors.accent,
@@ -295,10 +300,16 @@ internal fun PlayerModeContent(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.SkipPrevious,
-                    contentDescription = "Faixa anterior",
+                    contentDescription = stringResource(R.string.ps_now_playing_previous_cd),
                     tint = AmpColors.TextPrimary,
                     modifier = Modifier.size(36.dp)
                 )
+            }
+
+            val playPauseLabel = if (playbackState.isPlaying) {
+                stringResource(R.string.ps_now_playing_pause_cd)
+            } else {
+                stringResource(R.string.ps_now_playing_play_cd)
             }
 
             Box(
@@ -308,7 +319,7 @@ internal fun PlayerModeContent(
                     .background(AmpColors.TextPrimary)
                     .clickable(
                         role = Role.Button,
-                        onClickLabel = if (playbackState.isPlaying) "Pausar" else "Tocar",
+                        onClickLabel = playPauseLabel,
                         onClick = onPlayPause
                     )
                     .testTag("now_playing_play_pause"),
@@ -320,7 +331,7 @@ internal fun PlayerModeContent(
                     } else {
                         Icons.Rounded.PlayArrow
                     },
-                    contentDescription = if (playbackState.isPlaying) "Pausar" else "Tocar",
+                    contentDescription = playPauseLabel,
                     tint = AmpColors.Canvas,
                     modifier = Modifier.size(36.dp)
                 )
@@ -334,7 +345,7 @@ internal fun PlayerModeContent(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.SkipNext,
-                    contentDescription = "Próxima faixa",
+                    contentDescription = stringResource(R.string.ps_now_playing_next_cd),
                     tint = AmpColors.TextPrimary,
                     modifier = Modifier.size(36.dp)
                 )
@@ -347,9 +358,9 @@ internal fun PlayerModeContent(
                 Icons.Rounded.Repeat
             }
             val repeatDescription = when (playbackState.repeatMode) {
-                RepeatMode.OFF -> "Ativar repetição"
-                RepeatMode.ALL -> "Repetir tudo ativo. Tocar para repetir uma faixa"
-                RepeatMode.ONE -> "Repetir uma faixa ativo. Tocar para desativar"
+                RepeatMode.OFF -> stringResource(R.string.ps_now_playing_repeat_off_cd)
+                RepeatMode.ALL -> stringResource(R.string.ps_now_playing_repeat_all_cd)
+                RepeatMode.ONE -> stringResource(R.string.ps_now_playing_repeat_one_cd)
             }
 
             TransportToggleButton(
@@ -364,7 +375,13 @@ internal fun PlayerModeContent(
 
         // Secondary action bar: Instant Mix, Sleep Timer & Share (>= 48dp targets)
         val sleepTimer = playbackState.sleepTimer
-        val sleepTimerLabel = formatSleepTimerShortLabel(sleepTimer)
+        val sleepTimerLabel = formatSleepTimerShortLabel(
+            sleepTimer = sleepTimer,
+            endOfTrackLabel = stringResource(R.string.ps_sleep_timer_short_end)
+        )
+        val createStationLabel = stringResource(R.string.ps_now_playing_create_station)
+        val sleepTimerTitle = stringResource(R.string.ps_sleep_timer_title)
+        val shareSongLabel = stringResource(R.string.ps_now_playing_share_cd)
 
         Row(
             modifier = Modifier
@@ -375,21 +392,21 @@ internal fun PlayerModeContent(
         ) {
             SecondaryActionPill(
                 icon = Icons.Rounded.AutoAwesome,
-                contentDescription = "Criar estação",
-                onClickLabel = "Criar estação",
+                contentDescription = createStationLabel,
+                onClickLabel = createStationLabel,
                 testTag = "now_playing_instant_mix",
                 onClick = onStartInstantMix,
-                label = "Criar estação"
+                label = createStationLabel
             )
 
             SecondaryActionPill(
                 icon = Icons.Rounded.Bedtime,
                 contentDescription = if (sleepTimerLabel != null) {
-                    "Temporizador de sono ativo: $sleepTimerLabel"
+                    stringResource(R.string.ps_sleep_timer_active_cd, sleepTimerLabel)
                 } else {
-                    "Temporizador de sono"
+                    sleepTimerTitle
                 },
-                onClickLabel = "Temporizador de sono",
+                onClickLabel = sleepTimerTitle,
                 testTag = "now_playing_sleep_timer",
                 onClick = onOpenSleepTimer,
                 label = sleepTimerLabel,
@@ -400,8 +417,8 @@ internal fun PlayerModeContent(
 
             SecondaryActionPill(
                 icon = Icons.Rounded.Share,
-                contentDescription = "Compartilhar música",
-                onClickLabel = "Compartilhar música",
+                contentDescription = shareSongLabel,
+                onClickLabel = shareSongLabel,
                 testTag = "now_playing_share",
                 onClick = onOpenShare
             )
@@ -414,7 +431,8 @@ internal fun PlayerModeContent(
             lyrics = lyrics,
             isLoadingLyrics = isLoadingLyrics,
             activeLyricIndex = activeLyricIndex,
-            onExpand = onExpandLyrics
+            onExpand = onExpandLyrics,
+            onShareLyrics = onShareLyrics
         )
 
         Spacer(modifier = Modifier.height(AmpSpacing.Md))

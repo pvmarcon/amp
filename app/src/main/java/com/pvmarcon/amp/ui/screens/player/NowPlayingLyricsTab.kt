@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,15 +43,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.LyricsLine
 import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.parser.LrcParser
 import com.pvmarcon.amp.ui.components.ArtworkImage
+import com.pvmarcon.amp.ui.share.extractSelectableLines
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpMotion
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -72,13 +76,17 @@ internal fun LyricsModeContent(
     coverArtUrl: String?,
     onPlayPause: () -> Unit,
     onSeekTo: (Long) -> Unit,
-    onCollapse: () -> Unit
+    onCollapse: () -> Unit,
+    onShareLyrics: () -> Unit = {}
 ) {
     val dynamicColors = LocalDynamicAlbumColors.current
     val reducedMotion = LocalReducedMotion.current
     val listState = rememberLazyListState()
     val lyrics = lyricsState.lyrics
     val sourceLabel = lyrics?.source?.trim().takeUnless { it.isNullOrEmpty() }
+    val hasShareableLyrics = remember(lyrics) {
+        extractSelectableLines(lyrics).isNotEmpty()
+    }
 
     Column(
         modifier = Modifier
@@ -86,13 +94,13 @@ internal fun LyricsModeContent(
             .padding(horizontal = AmpSpacing.Md)
             .testTag("now_playing_lyrics_fullscreen")
     ) {
-        // Fullscreen top bar with track metadata, optional source badge, play/pause, and collapse button
+        // Fullscreen top bar with track metadata, optional source badge, share lyrics, play/pause, and collapse button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = AmpSpacing.Sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
+            horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
         ) {
             ArtworkImage(
                 coverArtId = song.coverArtId,
@@ -129,6 +137,21 @@ internal fun LyricsModeContent(
                     }
                 }
             }
+            if (hasShareableLyrics) {
+                IconButton(
+                    onClick = onShareLyrics,
+                    modifier = Modifier
+                        .size(AmpSpacing.TouchTargetMin)
+                        .testTag("lyrics_share_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = stringResource(R.string.lshare_entry_cd),
+                        tint = AmpColors.TextPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
             IconButton(
                 onClick = onPlayPause,
                 modifier = Modifier
@@ -137,7 +160,11 @@ internal fun LyricsModeContent(
             ) {
                 Icon(
                     imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (playbackState.isPlaying) "Pausar" else "Tocar",
+                    contentDescription = if (playbackState.isPlaying) {
+                        stringResource(R.string.ps_now_playing_pause_cd)
+                    } else {
+                        stringResource(R.string.ps_now_playing_play_cd)
+                    },
                     tint = AmpColors.TextPrimary,
                     modifier = Modifier.size(28.dp)
                 )
@@ -158,7 +185,7 @@ internal fun LyricsModeContent(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CloseFullscreen,
-                        contentDescription = "Recolher letras",
+                        contentDescription = stringResource(R.string.ps_lyrics_collapse_cd),
                         tint = AmpColors.TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -197,7 +224,7 @@ internal fun LyricsModeContent(
                     )
                     Spacer(modifier = Modifier.height(AmpSpacing.Sm))
                     Text(
-                        text = "Letra indisponível para esta faixa",
+                        text = stringResource(R.string.ps_lyrics_unavailable),
                         style = AmpTextStyles.Body,
                         color = AmpColors.TextSecondary,
                         textAlign = TextAlign.Center
@@ -334,6 +361,8 @@ private fun LyricLineRow(
         label = "lyric_indicator_scale_y"
     )
 
+    val seekLineLabel = stringResource(R.string.ps_lyrics_seek_line_cd)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -342,7 +371,7 @@ private fun LyricLineRow(
                 if (isSynced) {
                     Modifier.clickable(
                         role = Role.Button,
-                        onClickLabel = "Ir para este verso",
+                        onClickLabel = seekLineLabel,
                         onClick = { onSeekTo(line.timeMs) }
                     )
                 } else {

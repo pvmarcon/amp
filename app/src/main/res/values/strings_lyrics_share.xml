@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lshare_entry_cd">Share lyrics</string>
+    <string name="lshare_sheet_title">Share lyrics</string>
+    <string name="lshare_select_subtitle">Select up to %1$d lines</string>
+    <string name="lshare_counter">%1$d / %2$d</string>
+    <string name="lshare_max_reached">Maximum of %1$d lines selected</string>
+    <string name="lshare_continue">Continue</string>
+    <string name="lshare_back_cd">Edit selected lines</string>
+    <string name="lshare_preview_title">Lyrics card</string>
+    <string name="lshare_theme_label">Card style</string>
+    <string name="lshare_theme_black">Black</string>
+    <string name="lshare_theme_album">Album</string>
+    <string name="lshare_theme_dark">Dark</string>
+    <string name="lshare_format_label">Format</string>
+    <string name="lshare_format_card">Card</string>
+    <string name="lshare_format_story">Story 9:16</string>
+    <string name="lshare_include_link_title">Include playable link</string>
+    <string name="lshare_include_link_subtitle">Adds a Navidrome share link to the caption or clipboard.</string>
+    <string name="lshare_link_unavailable">Playable link unavailable; sharing image only.</string>
+    <string name="lshare_link_copied_stories">Link copied — paste it as a sticker in Stories.</string>
+    <string name="lshare_action_instagram">Instagram Stories</string>
+    <string name="lshare_action_whatsapp">WhatsApp</string>
+    <string name="lshare_action_more">More apps</string>
+    <string name="lshare_generating">Generating card…</string>
+    <string name="lshare_error_render">Could not generate the lyrics card.</string>
+    <string name="lshare_error_launch">Could not open the share menu.</string>
+    <string name="lshare_preview_cover_cd">Album cover for %1$s</string>
+</resources>

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,11 +38,14 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.LyricsLine
 import com.pvmarcon.amp.domain.model.SyncedLyrics
+import com.pvmarcon.amp.ui.share.extractSelectableLines
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpMotion
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -65,6 +69,7 @@ internal fun NowPlayingLyricsCard(
     isLoadingLyrics: Boolean,
     activeLyricIndex: Int,
     onExpand: () -> Unit,
+    onShareLyrics: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val dynamicColors = LocalDynamicAlbumColors.current
@@ -72,6 +77,12 @@ internal fun NowPlayingLyricsCard(
     val cardSurface = remember(dynamicColors.ambientTop, dynamicColors.accent) {
         deriveLyricsCardSurface(dynamicColors)
     }
+    val hasShareableLyrics = remember(lyrics) {
+        extractSelectableLines(lyrics).isNotEmpty()
+    }
+
+    val expandLyricsLabel = stringResource(R.string.ps_lyrics_expand_cd)
+    val shareLyricsLabel = stringResource(R.string.lshare_entry_cd)
 
     Column(
         modifier = modifier
@@ -81,7 +92,7 @@ internal fun NowPlayingLyricsCard(
             .border(width = 1.dp, color = AmpColors.Hairline, shape = AmpRadii.LargeShape)
             .clickable(
                 role = Role.Button,
-                onClickLabel = "Expandir letras",
+                onClickLabel = expandLyricsLabel,
                 onClick = onExpand
             )
             .padding(
@@ -92,14 +103,14 @@ internal fun NowPlayingLyricsCard(
             )
             .testTag("now_playing_lyrics_card")
     ) {
-        // Header row: "Letras" + optional source badge + explicit expand button (>= 48.dp)
+        // Header row: Lyrics + optional source badge + Share lyrics + expand button (>= 48.dp)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
         ) {
             Text(
-                text = "Letras",
+                text = stringResource(R.string.ps_lyrics_title),
                 style = AmpTextStyles.Headline,
                 color = AmpColors.TextPrimary,
                 maxLines = 1
@@ -111,6 +122,31 @@ internal fun NowPlayingLyricsCard(
             }
 
             Spacer(modifier = Modifier.weight(1f))
+
+            if (hasShareableLyrics) {
+                IconButton(
+                    onClick = onShareLyrics,
+                    modifier = Modifier
+                        .size(AmpSpacing.TouchTargetMin)
+                        .testTag("lyrics_share_button")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(AmpColors.Canvas.copy(alpha = 0.36f))
+                            .border(width = 1.dp, color = AmpColors.Hairline, shape = CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = shareLyricsLabel,
+                            tint = AmpColors.TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
 
             IconButton(
                 onClick = onExpand,
@@ -128,7 +164,7 @@ internal fun NowPlayingLyricsCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.OpenInFull,
-                        contentDescription = "Expandir letras",
+                        contentDescription = expandLyricsLabel,
                         tint = AmpColors.TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -157,7 +193,7 @@ internal fun NowPlayingLyricsCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Buscando letras...",
+                            text = stringResource(R.string.ps_lyrics_loading),
                             style = AmpTextStyles.Subhead,
                             color = AmpColors.TextSecondary
                         )
@@ -166,7 +202,7 @@ internal fun NowPlayingLyricsCard(
 
                 lyrics == null || lyrics.lines.isEmpty() -> {
                     Text(
-                        text = "Letras indisponíveis para esta faixa",
+                        text = stringResource(R.string.ps_lyrics_card_unavailable),
                         style = AmpTextStyles.Subhead,
                         color = AmpColors.TextSecondary,
                         modifier = Modifier.padding(vertical = AmpSpacing.Sm)

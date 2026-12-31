@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lshare_entry_cd">Compartilhar letra</string>
+    <string name="lshare_sheet_title">Compartilhar letra</string>
+    <string name="lshare_select_subtitle">Selecione até %1$d versos</string>
+    <string name="lshare_counter">%1$d / %2$d</string>
+    <string name="lshare_max_reached">Máximo de %1$d versos selecionados</string>
+    <string name="lshare_continue">Continuar</string>
+    <string name="lshare_back_cd">Editar versos selecionados</string>
+    <string name="lshare_preview_title">Card da letra</string>
+    <string name="lshare_theme_label">Estilo do card</string>
+    <string name="lshare_theme_black">Preto</string>
+    <string name="lshare_theme_album">Álbum</string>
+    <string name="lshare_theme_dark">Escuro</string>
+    <string name="lshare_format_label">Formato</string>
+    <string name="lshare_format_card">Card</string>
+    <string name="lshare_format_story">Story 9:16</string>
+    <string name="lshare_include_link_title">Incluir link tocável</string>
+    <string name="lshare_include_link_subtitle">Adiciona um link do Navidrome na legenda ou área de transferência.</string>
+    <string name="lshare_link_unavailable">Link tocável indisponível; compartilhando apenas a imagem.</string>
+    <string name="lshare_link_copied_stories">Link copiado — cole como figurinha nos Stories.</string>
+    <string name="lshare_action_instagram">Instagram Stories</string>
+    <string name="lshare_action_whatsapp">WhatsApp</string>
+    <string name="lshare_action_more">Mais apps</string>
+    <string name="lshare_generating">Gerando card…</string>
+    <string name="lshare_error_render">Não foi possível gerar o card da letra.</string>
+    <string name="lshare_error_launch">Não foi possível abrir o menu de compartilhamento.</string>
+    <string name="lshare_preview_cover_cd">Capa do álbum %1$s</string>
+</resources>

@@ -34,13 +34,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.parser.LrcParser
+import com.pvmarcon.amp.ui.share.LyricsShareBottomSheet
 import com.pvmarcon.amp.ui.share.ShareCardBottomSheet
 import com.pvmarcon.amp.ui.share.ShareCardData
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -68,16 +71,19 @@ fun NowPlayingScreen(
     val lyricsState by viewModel.lyricsState.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val downloadedSongIds by viewModel.downloadedSongIds.collectAsStateWithLifecycle()
+    val isDemoMode by viewModel.isDemoMode.collectAsStateWithLifecycle()
     val dynamicColors = LocalDynamicAlbumColors.current
     val reducedMotion = LocalReducedMotion.current
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val context = LocalContext.current
     val song = playbackState.currentSong ?: return
 
     var activeMode by remember { mutableStateOf(NowPlayingMode.PLAYER) }
     var isLyricsExpanded by rememberSaveable { mutableStateOf(false) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
+    var showLyricsShareSheet by remember { mutableStateOf(false) }
     var showTrackMenuSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -187,7 +193,8 @@ fun NowPlayingScreen(
                     coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 200),
                     onPlayPause = viewModel::playPause,
                     onSeekTo = viewModel::seekTo,
-                    onCollapse = { isLyricsExpanded = false }
+                    onCollapse = { isLyricsExpanded = false },
+                    onShareLyrics = { showLyricsShareSheet = true }
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -237,11 +244,12 @@ fun NowPlayingScreen(
                                     onToggleStar = viewModel::toggleStar,
                                     onStartInstantMix = {
                                         viewModel.startInstantMix()
-                                        showFeedback("Estação criada com base em \"${song.title}\"")
+                                        showFeedback(context.getString(R.string.ps_now_playing_station_created, song.title))
                                     },
                                     onOpenSleepTimer = { showSleepTimerSheet = true },
                                     onOpenShare = { showShareSheet = true },
                                     onExpandLyrics = { isLyricsExpanded = true },
+                                    onShareLyrics = { showLyricsShareSheet = true },
                                     onOpenAlbum = onOpenAlbum,
                                     onOpenArtist = onOpenArtist,
                                     onOpenTrackMenu = { showTrackMenuSheet = true }
@@ -258,7 +266,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    // Bottom mode switcher bar (Player / Fila)
+                    // Bottom mode switcher bar (Player / Queue)
                     NowPlayingModeBar(
                         activeMode = activeMode,
                         onSelectMode = { activeMode = it }
@@ -289,12 +297,12 @@ fun NowPlayingScreen(
             onSelectMode = { mode ->
                 viewModel.setSleepTimer(mode)
                 showSleepTimerSheet = false
-                showFeedback(sleepTimerFeedbackMessage(mode))
+                showFeedback(sleepTimerFeedbackMessage(context, mode))
             },
             onCancelTimer = {
                 viewModel.cancelSleepTimer()
                 showSleepTimerSheet = false
-                showFeedback("Temporizador desativado")
+                showFeedback(context.getString(R.string.ps_sleep_timer_feedback_off))
             }
         )
     }
@@ -311,6 +319,18 @@ fun NowPlayingScreen(
                 coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 1000)
             ),
             onDismiss = { showShareSheet = false },
+            onCreateShareLink = { viewModel.createSongShareUrl(song) }
+        )
+    }
+
+    if (showLyricsShareSheet) {
+        LyricsShareBottomSheet(
+            song = song,
+            lyrics = lyricsState.lyrics,
+            coverArtUrl = viewModel.buildCoverArtUrl(song.coverArtId, sizePx = 1000),
+            isDemoMode = isDemoMode,
+            dynamicPalette = dynamicColors,
+            onDismiss = { showLyricsShareSheet = false },
             onCreateShareLink = { viewModel.createSongShareUrl(song) }
         )
     }
@@ -335,25 +355,25 @@ fun NowPlayingScreen(
                 coroutineScope.launch {
                     val result = viewModel.addCurrentSongToPlaylist(playlist.id)
                     if (result.isSuccess) {
-                        showFeedback("Adicionada à playlist \"${playlist.name}\"")
+                        showFeedback(context.getString(R.string.ps_now_playing_added_to_playlist, playlist.name))
                     } else {
-                        showFeedback("Não foi possível adicionar à playlist")
+                        showFeedback(context.getString(R.string.ps_now_playing_add_to_playlist_failed))
                     }
                 }
             },
             onStartInstantMix = {
                 showTrackMenuSheet = false
                 viewModel.startInstantMix()
-                showFeedback("Estação criada com base em \"${song.title}\"")
+                showFeedback(context.getString(R.string.ps_now_playing_station_created, song.title))
             },
             onDownload = {
                 showTrackMenuSheet = false
                 coroutineScope.launch {
                     val result = viewModel.downloadCurrentSong()
                     if (result.isSuccess) {
-                        showFeedback("Download iniciado")
+                        showFeedback(context.getString(R.string.ps_now_playing_download_started))
                     } else {
-                        showFeedback("Não foi possível iniciar o download")
+                        showFeedback(context.getString(R.string.ps_now_playing_download_failed))
                     }
                 }
             },
@@ -362,9 +382,9 @@ fun NowPlayingScreen(
                 coroutineScope.launch {
                     val result = viewModel.removeCurrentSongDownload()
                     if (result.isSuccess) {
-                        showFeedback("Download removido")
+                        showFeedback(context.getString(R.string.ps_now_playing_download_removed))
                     } else {
-                        showFeedback("Não foi possível remover o download")
+                        showFeedback(context.getString(R.string.ps_now_playing_download_remove_failed))
                     }
                 }
             }
