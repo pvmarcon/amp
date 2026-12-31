@@ -33,12 +33,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.SlskdAlbumResult
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -79,13 +81,13 @@ internal fun SlskdUnconfiguredCard(
                 modifier = Modifier.size(36.dp)
             )
             Text(
-                text = "Conectar instância slskd",
+                text = stringResource(R.string.disc_slskd_unconfigured_title),
                 style = AmpTextStyles.Title3,
                 color = AmpColors.TextPrimary,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Informe o endereço do seu servidor slskd e a chave de API em Ajustes para buscar álbuns no Soulseek e enviar downloads direto para sua biblioteca.",
+                text = stringResource(R.string.disc_slskd_unconfigured_subtitle),
                 style = AmpTextStyles.Subhead,
                 color = AmpColors.TextSecondary,
                 textAlign = TextAlign.Center
@@ -104,7 +106,7 @@ internal fun SlskdUnconfiguredCard(
                 )
             ) {
                 Text(
-                    text = "Configurar slskd",
+                    text = stringResource(R.string.disc_slskd_configure_action),
                     style = AmpTextStyles.Headline
                 )
             }
@@ -120,7 +122,11 @@ internal fun SlskdAlbumResultCard(
     onAccentColor: Color,
     onDownloadClick: () -> Unit
 ) {
-    val trackLabel = if (album.trackCount == 1) "1 faixa" else "${album.trackCount} faixas"
+    val trackLabel = if (album.trackCount == 1) {
+        stringResource(R.string.disc_slskd_track_count_one)
+    } else {
+        stringResource(R.string.disc_slskd_track_count_many, album.trackCount)
+    }
     val metadataLine = "$trackLabel · ${formatBytesMb(album.totalSizeBytes)} · @${album.username}"
 
     Column(
@@ -211,9 +217,9 @@ internal fun SlskdAlbumResultCard(
                     )
                     Text(
                         text = if (album.hasFreeUploadSlot) {
-                            "Slot livre"
+                            stringResource(R.string.disc_slskd_free_slot)
                         } else {
-                            "Fila: ${album.queueLength}"
+                            stringResource(R.string.disc_slskd_queue_length, album.queueLength)
                         },
                         style = AmpTextStyles.Caption1.tabular(),
                         color = if (album.hasFreeUploadSlot) AmpColors.Success else AmpColors.TextSecondary
@@ -244,7 +250,11 @@ internal fun SlskdAlbumResultCard(
                 )
                 Spacer(modifier = Modifier.width(AmpSpacing.Xxs))
                 Text(
-                    text = if (isEnqueued) "Na fila" else "Baixar",
+                    text = if (isEnqueued) {
+                        stringResource(R.string.disc_slskd_enqueued)
+                    } else {
+                        stringResource(R.string.disc_slskd_download)
+                    },
                     style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold)
                 )
             }

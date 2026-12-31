@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Discover Header & Tabs -->
+    <string name="disc_title">Descobrir</string>
+    <string name="disc_transfers_cd">Transferências</string>
+    <string name="disc_transfers_active_cd">Transferências, %1$d em andamento</string>
+    <string name="disc_settings_cd">Ajustes</string>
+    <string name="disc_tab_for_you">Para você</string>
+    <string name="disc_tab_soulseek">Soulseek</string>
+
+    <!-- Common Actions -->
+    <string name="disc_action_retry">Tentar novamente</string>
+    <string name="disc_action_refresh">Atualizar</string>
+
+    <!-- ViewModel Messages & Errors -->
+    <string name="disc_error_load_recommendations">Não foi possível carregar as recomendações. Tente novamente.</string>
+    <string name="disc_error_slskd_search">Não foi possível buscar no slskd. Verifique a conexão e tente novamente.</string>
+    <string name="disc_msg_download_enqueued">Download enviado para o slskd</string>
+    <string name="disc_error_download_enqueue">Não foi possível enviar o download para o slskd.</string>
+    <string name="disc_msg_library_synced">Biblioteca sincronizada com o Navidrome</string>
+    <string name="disc_error_library_sync">Não foi possível sincronizar a biblioteca.</string>
+
+    <!-- Recommendations Tab -->
+    <string name="disc_rec_loading">Buscando recomendações...</string>
+    <string name="disc_rec_error_title">Não foi possível carregar recomendações</string>
+    <string name="disc_rec_empty_title">Nenhuma recomendação ainda</string>
+    <string name="disc_rec_empty_subtitle">Ouça alguns álbuns da sua biblioteca para gerar recomendações personalizadas.</string>
+    <string name="disc_rec_section_header">Baseado no seu gosto</string>
+    <string name="disc_rec_cover_cd">Capa de %1$s</string>
+    <string name="disc_rec_in_library">Na biblioteca</string>
+    <string name="disc_rec_search_slskd">Buscar no slskd</string>
+
+    <!-- Soulseek / slskd Search Tab -->
+    <string name="disc_slskd_search_hint">Artista ou álbum no Soulseek</string>
+    <string name="disc_slskd_clear_search_cd">Limpar busca</string>
+    <string name="disc_slskd_search_action">Buscar</string>
+    <string name="disc_slskd_filter_flac_only">Somente FLAC</string>
+    <string name="disc_slskd_filter_lossless">Lossless</string>
+    <string name="disc_slskd_filter_mp3_320_plus">MP3 320+</string>
+    <string name="disc_slskd_filter_any">Qualquer</string>
+    <string name="disc_slskd_searching">Buscando álbuns no Soulseek...</string>
+    <string name="disc_slskd_idle_title">Buscar no Soulseek</string>
+    <string name="disc_slskd_idle_subtitle">Pesquise por artista ou álbum para encontrar lançamentos em FLAC e enviar direto para o slskd.</string>
+    <string name="disc_slskd_empty_results">Nenhum álbum encontrado para \"%1$s\". Tente outro termo ou ajuste o filtro de qualidade.</string>
+
+    <!-- Soulseek / slskd Components -->
+    <string name="disc_slskd_unconfigured_title">Conectar instância slskd</string>
+    <string name="disc_slskd_unconfigured_subtitle">Informe o endereço do seu servidor slskd e a chave de API em Ajustes para buscar álbuns no Soulseek e enviar downloads direto para sua biblioteca.</string>
+    <string name="disc_slskd_configure_action">Configurar slskd</string>
+    <string name="disc_slskd_track_count_one">1 faixa</string>
+    <string name="disc_slskd_track_count_many">%1$d faixas</string>
+    <string name="disc_slskd_free_slot">Slot livre</string>
+    <string name="disc_slskd_queue_length">Fila: %1$d</string>
+    <string name="disc_slskd_enqueued">Na fila</string>
+    <string name="disc_slskd_download">Baixar</string>
+
+    <!-- Transfers Bottom Sheet -->
+    <string name="disc_transfers_title">Transferências</string>
+    <string name="disc_transfers_summary_active">%1$d em andamento · %2$d no total</string>
+    <string name="disc_transfers_summary_total_one">1 item registrado</string>
+    <string name="disc_transfers_summary_total_many">%1$d itens registrados</string>
+    <string name="disc_transfers_syncing_library">Sincronizando biblioteca...</string>
+    <string name="disc_transfers_sync_navidrome">Sincronizar Navidrome</string>
+    <string name="disc_transfers_empty">Nenhuma transferência ativa no slskd.</string>
+    <string name="disc_transfer_state_completed">Concluído</string>
+    <string name="disc_transfer_state_failed">Falhou</string>
+    <string name="disc_transfer_state_downloading">Baixando</string>
+    <string name="disc_transfer_state_queued">Na fila</string>
+</resources>

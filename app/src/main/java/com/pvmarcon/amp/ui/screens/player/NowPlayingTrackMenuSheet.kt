@@ -40,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Playlist
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.ui.components.ArtworkImage
@@ -127,7 +129,7 @@ internal fun NowPlayingTrackMenuSheet(
             song.albumId?.let { albumId ->
                 TrackMenuActionRow(
                     icon = Icons.Rounded.Album,
-                    label = "Ir para o álbum",
+                    label = stringResource(R.string.ps_track_menu_go_album),
                     testTag = "now_playing_menu_go_album",
                     onClick = { onGoToAlbum(albumId) }
                 )
@@ -136,7 +138,7 @@ internal fun NowPlayingTrackMenuSheet(
             song.artistId?.let { artistId ->
                 TrackMenuActionRow(
                     icon = Icons.Rounded.Person,
-                    label = "Ir para o artista",
+                    label = stringResource(R.string.ps_track_menu_go_artist),
                     testTag = "now_playing_menu_go_artist",
                     onClick = { onGoToArtist(artistId) }
                 )
@@ -144,7 +146,7 @@ internal fun NowPlayingTrackMenuSheet(
 
             TrackMenuActionRow(
                 icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                label = "Adicionar à playlist",
+                label = stringResource(R.string.ps_track_menu_add_playlist),
                 trailingIcon = if (showPlaylists) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                 testTag = "now_playing_menu_add_playlist",
                 onClick = { showPlaylists = !showPlaylists }
@@ -153,7 +155,7 @@ internal fun NowPlayingTrackMenuSheet(
             AnimatedVisibility(visible = showPlaylists) {
                 if (playlists.isEmpty()) {
                     Text(
-                        text = "Nenhuma playlist disponível",
+                        text = stringResource(R.string.ps_track_menu_no_playlists),
                         style = AmpTextStyles.Footnote,
                         color = AmpColors.TextSecondary,
                         modifier = Modifier.padding(
@@ -218,7 +220,7 @@ internal fun NowPlayingTrackMenuSheet(
 
             TrackMenuActionRow(
                 icon = Icons.Rounded.AutoAwesome,
-                label = "Criar estação",
+                label = stringResource(R.string.ps_now_playing_create_station),
                 testTag = "now_playing_menu_instant_mix",
                 onClick = onStartInstantMix
             )
@@ -226,7 +228,7 @@ internal fun NowPlayingTrackMenuSheet(
             if (isDownloaded) {
                 TrackMenuActionRow(
                     icon = Icons.Rounded.DeleteOutline,
-                    label = "Remover download",
+                    label = stringResource(R.string.ps_track_menu_remove_download),
                     tint = AmpColors.Error,
                     testTag = "now_playing_menu_download",
                     onClick = onRemoveDownload
@@ -234,7 +236,7 @@ internal fun NowPlayingTrackMenuSheet(
             } else {
                 TrackMenuActionRow(
                     icon = Icons.Rounded.Download,
-                    label = "Baixar faixa",
+                    label = stringResource(R.string.ps_track_menu_download_track),
                     testTag = "now_playing_menu_download",
                     onClick = onDownload
                 )

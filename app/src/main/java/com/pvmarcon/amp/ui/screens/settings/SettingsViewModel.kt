@@ -1,8 +1,13 @@
 package com.pvmarcon.amp.ui.screens.settings
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.R
+import com.pvmarcon.amp.data.local.prefs.UserPreferencesStore
 import com.pvmarcon.amp.domain.model.ActiveEndpointInfo
+import com.pvmarcon.amp.domain.model.AppLanguage
 import com.pvmarcon.amp.domain.model.AudioEnhancementMode
 import com.pvmarcon.amp.domain.model.ReplayGainMode
 import com.pvmarcon.amp.domain.model.ServerConfig
@@ -18,7 +23,9 @@ import com.pvmarcon.amp.domain.repository.OfflineRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.domain.repository.SlskdRepository
 import com.pvmarcon.amp.domain.repository.UpdateRepository
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +47,8 @@ data class SettingsUiState(
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
+    private val userPreferencesStore: UserPreferencesStore,
     private val serverRepository: ServerRepository,
     private val libraryRepository: LibraryRepository,
     private val offlineRepository: OfflineRepository,
@@ -47,6 +56,9 @@ class SettingsViewModel @Inject constructor(
     private val discoveryRepository: DiscoveryRepository,
     private val slskdRepository: SlskdRepository
 ) : ViewModel() {
+
+    private val _appLanguage = MutableStateFlow(AppLocaleHelper.loadSync(appContext))
+    val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
 
     val serverConfig: StateFlow<ServerConfig?> = serverRepository.serverConfig
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -108,6 +120,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setAppLanguage(language: AppLanguage) {
+        if (_appLanguage.value == language) return
+        AppLocaleHelper.saveSync(appContext, language)
+        _appLanguage.value = language
+        viewModelScope.launch {
+            userPreferencesStore.setAppLanguage(language)
+        }
+    }
+
+    private fun localizedString(@StringRes resId: Int, vararg args: Any): String =
+        AppLocaleHelper.localizedContext(appContext).getString(resId, *args)
+
     fun syncLibrary() {
         if (_isSyncing.value) return
         viewModelScope.launch {
@@ -115,10 +139,10 @@ class SettingsViewModel @Inject constructor(
             _syncMessage.value = null
             libraryRepository.syncLibrary()
                 .onSuccess {
-                    _syncMessage.value = "Biblioteca sincronizada."
+                    _syncMessage.value = localizedString(R.string.ps_settings_sync_success)
                 }
                 .onFailure {
-                    _syncMessage.value = "Não foi possível sincronizar a biblioteca. Tente novamente."
+                    _syncMessage.value = localizedString(R.string.ps_settings_sync_error)
                 }
             _isSyncing.value = false
         }
@@ -131,7 +155,7 @@ class SettingsViewModel @Inject constructor(
             !trimmed.startsWith("http://", ignoreCase = true) &&
             !trimmed.startsWith("https://", ignoreCase = true)
         ) {
-            _endpointMessage.value = "A URL local precisa começar com https:// ou http://."
+            _endpointMessage.value = localizedString(R.string.ps_settings_local_url_invalid)
             return
         }
 
@@ -140,9 +164,9 @@ class SettingsViewModel @Inject constructor(
             serverRepository.saveServerConfig(current.copy(localBaseUrl = trimmed))
             serverRepository.resolveActiveBaseUrl(forceRefresh = true)
             _endpointMessage.value = if (trimmed != null) {
-                "URL local salva."
+                localizedString(R.string.ps_settings_local_url_saved)
             } else {
-                "URL local removida."
+                localizedString(R.string.ps_settings_local_url_removed)
             }
         }
     }
@@ -164,9 +188,9 @@ class SettingsViewModel @Inject constructor(
             val resolved = serverRepository.resolveActiveBaseUrl(forceRefresh = true)
             val info = serverRepository.activeEndpointInfo.value
             _endpointMessage.value = when {
-                resolved.isNullOrBlank() -> "Não foi possível verificar a conexão local."
-                info?.isUsingLocal == true -> "Conexão local ativa."
-                else -> "URL local indisponível no momento. Usando URL externa."
+                resolved.isNullOrBlank() -> localizedString(R.string.ps_settings_local_check_failed)
+                info?.isUsingLocal == true -> localizedString(R.string.ps_settings_local_check_active)
+                else -> localizedString(R.string.ps_settings_local_check_unavailable)
             }
             _isCheckingLocalConnection.value = false
         }
@@ -249,8 +273,8 @@ class SettingsViewModel @Inject constructor(
             _isClearingStorage.value = true
             _storageMessage.value = null
             offlineRepository.clearStreamCache()
-                .onSuccess { _storageMessage.value = "Cache de streaming limpo." }
-                .onFailure { _storageMessage.value = "Não foi possível limpar o cache." }
+                .onSuccess { _storageMessage.value = localizedString(R.string.ps_settings_cache_cleared) }
+                .onFailure { _storageMessage.value = localizedString(R.string.ps_settings_cache_clear_failed) }
             _isClearingStorage.value = false
         }
     }
@@ -261,8 +285,8 @@ class SettingsViewModel @Inject constructor(
             _isClearingStorage.value = true
             _storageMessage.value = null
             offlineRepository.clearAllDownloads()
-                .onSuccess { _storageMessage.value = "Downloads removidos." }
-                .onFailure { _storageMessage.value = "Não foi possível remover os downloads." }
+                .onSuccess { _storageMessage.value = localizedString(R.string.ps_settings_downloads_cleared) }
+                .onFailure { _storageMessage.value = localizedString(R.string.ps_settings_downloads_clear_failed) }
             _isClearingStorage.value = false
         }
     }
@@ -310,7 +334,7 @@ class SettingsViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     slskdConnected = false,
-                    slskdStatusMessage = "A URL do slskd precisa começar com http:// ou https://."
+                    slskdStatusMessage = localizedString(R.string.ps_settings_slskd_url_invalid)
                 )
             }
             return
@@ -329,9 +353,9 @@ class SettingsViewModel @Inject constructor(
                     slskdUrlInput = normalizedUrl,
                     slskdApiKeyInput = trimmedKey,
                     slskdStatusMessage = when {
-                        config.isConfigured -> "Configuração do Soulseek (slskd) salva."
-                        normalizedUrl.isBlank() && trimmedKey.isBlank() -> "Configuração do Soulseek (slskd) removida."
-                        else -> "Salvo. Preencha o endereço e a chave de API para ativar."
+                        config.isConfigured -> localizedString(R.string.ps_settings_slskd_saved)
+                        normalizedUrl.isBlank() && trimmedKey.isBlank() -> localizedString(R.string.ps_settings_slskd_removed)
+                        else -> localizedString(R.string.ps_settings_slskd_saved_incomplete)
                     }
                 )
             }
@@ -349,7 +373,7 @@ class SettingsViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     slskdConnected = false,
-                    slskdStatusMessage = "Informe o endereço e a chave de API do slskd para testar."
+                    slskdStatusMessage = localizedString(R.string.ps_settings_slskd_test_missing)
                 )
             }
             return
@@ -361,7 +385,7 @@ class SettingsViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     slskdConnected = false,
-                    slskdStatusMessage = "A URL do slskd precisa começar com http:// ou https://."
+                    slskdStatusMessage = localizedString(R.string.ps_settings_slskd_url_invalid)
                 )
             }
             return
@@ -382,9 +406,9 @@ class SettingsViewModel @Inject constructor(
                 is SlskdConnectionResult.Connected -> {
                     val versionSuffix = result.version?.takeIf { it.isNotBlank() }?.let { " (v$it)" }.orEmpty()
                     val message = if (result.serverConnected) {
-                        "Conectado ao slskd$versionSuffix e à rede Soulseek."
+                        localizedString(R.string.ps_settings_slskd_connected, versionSuffix)
                     } else {
-                        "Conectado ao slskd$versionSuffix, mas o servidor Soulseek está offline."
+                        localizedString(R.string.ps_settings_slskd_connected_server_offline, versionSuffix)
                     }
                     _uiState.update {
                         it.copy(
@@ -400,7 +424,7 @@ class SettingsViewModel @Inject constructor(
                             isTestingSlskd = false,
                             slskdConnected = false,
                             slskdStatusMessage = result.message.ifBlank {
-                                "Não foi possível conectar ao slskd. Verifique o endereço e a chave de API."
+                                localizedString(R.string.ps_settings_slskd_connect_failed)
                             }
                         )
                     }
@@ -428,9 +452,9 @@ class SettingsViewModel @Inject constructor(
                 it.copy(
                     lastFmApiKeyInput = trimmedKey,
                     lastFmStatusMessage = if (trimmedKey.isNotBlank()) {
-                        "Chave do Last.fm salva."
+                        localizedString(R.string.ps_settings_lastfm_saved)
                     } else {
-                        "Chave do Last.fm removida."
+                        localizedString(R.string.ps_settings_lastfm_removed)
                     }
                 )
             }

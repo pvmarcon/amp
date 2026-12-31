@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common Player & Settings -->
+    <string name="ps_selected_cd">Selected</string>
+
+    <!-- Now Playing Chrome & Artwork -->
+    <string name="ps_now_playing_collapse_cd">Minimize player</string>
+    <string name="ps_now_playing_playing_from">Playing from</string>
+    <string name="ps_now_playing_go_to_album_cd">Go to album %1$s</string>
+    <string name="ps_now_playing_go_to_artist_cd">Go to artist %1$s</string>
+    <string name="ps_now_playing_more_options_cd">More track options</string>
+    <string name="ps_now_playing_artwork_cd">Cover art for %1$s</string>
+    <string name="ps_now_playing_tab_player">Player</string>
+    <string name="ps_now_playing_tab_queue">Queue</string>
+
+    <!-- Now Playing Controls & Feedback -->
+    <string name="ps_now_playing_add_favorite_cd">Add to favorites</string>
+    <string name="ps_now_playing_remove_favorite_cd">Remove from favorites</string>
+    <string name="ps_now_playing_shuffle_on_cd">Enable shuffle</string>
+    <string name="ps_now_playing_shuffle_off_cd">Disable shuffle</string>
+    <string name="ps_now_playing_previous_cd">Previous track</string>
+    <string name="ps_now_playing_play_cd">Play</string>
+    <string name="ps_now_playing_pause_cd">Pause</string>
+    <string name="ps_now_playing_next_cd">Next track</string>
+    <string name="ps_now_playing_repeat_off_cd">Enable repeat</string>
+    <string name="ps_now_playing_repeat_all_cd">Repeat all on. Tap to repeat one track</string>
+    <string name="ps_now_playing_repeat_one_cd">Repeat one on. Tap to turn off</string>
+    <string name="ps_now_playing_create_station">Create station</string>
+    <string name="ps_now_playing_share_cd">Share song</string>
+    <string name="ps_now_playing_station_created">Station created from \"%1$s\"</string>
+    <string name="ps_now_playing_added_to_playlist">Added to \"%1$s\"</string>
+    <string name="ps_now_playing_add_to_playlist_failed">Could not add to playlist</string>
+    <string name="ps_now_playing_download_started">Download started</string>
+    <string name="ps_now_playing_download_failed">Could not start download</string>
+    <string name="ps_now_playing_download_removed">Download removed</string>
+    <string name="ps_now_playing_download_remove_failed">Could not remove download</string>
+    <string name="ps_now_playing_no_track_playing">No track playing</string>
+
+    <!-- Now Playing Queue -->
+    <string name="ps_queue_now_playing">Now playing</string>
+    <string name="ps_queue_paused_cd">Paused</string>
+    <string name="ps_queue_up_next">Up next</string>
+    <string name="ps_queue_empty">No upcoming tracks in queue</string>
+    <string name="ps_queue_remove">Remove</string>
+    <string name="ps_queue_move_up_cd">Move %1$s up</string>
+    <string name="ps_queue_move_down_cd">Move %1$s down</string>
+    <string name="ps_queue_remove_track_cd">Remove %1$s from queue</string>
+    <string name="ps_queue_play_track_cd">Play %1$s</string>
+    <string name="ps_queue_drag_reorder_cd">Drag %1$s to reorder</string>
+
+    <!-- Now Playing Lyrics -->
+    <string name="ps_lyrics_title">Lyrics</string>
+    <string name="ps_lyrics_expand_cd">Expand lyrics</string>
+    <string name="ps_lyrics_collapse_cd">Collapse lyrics</string>
+    <string name="ps_lyrics_loading">Fetching lyrics…</string>
+    <string name="ps_lyrics_card_unavailable">Lyrics unavailable for this track</string>
+    <string name="ps_lyrics_unavailable">Lyrics unavailable for this track</string>
+    <string name="ps_lyrics_seek_line_cd">Jump to this line</string>
+
+    <!-- Now Playing Track Menu -->
+    <string name="ps_track_menu_go_album">Go to album</string>
+    <string name="ps_track_menu_go_artist">Go to artist</string>
+    <string name="ps_track_menu_add_playlist">Add to playlist</string>
+    <string name="ps_track_menu_no_playlists">No playlists available</string>
+    <string name="ps_track_menu_remove_download">Remove download</string>
+    <string name="ps_track_menu_download_track">Download track</string>
+
+    <!-- Sleep Timer -->
+    <string name="ps_sleep_timer_title">Sleep timer</string>
+    <string name="ps_sleep_timer_active_cd">Sleep timer active: %1$s</string>
+    <string name="ps_sleep_timer_short_end">End</string>
+    <string name="ps_sleep_timer_15m">15 minutes</string>
+    <string name="ps_sleep_timer_30m">30 minutes</string>
+    <string name="ps_sleep_timer_60m">60 minutes</string>
+    <string name="ps_sleep_timer_end_of_track">End of track</string>
+    <string name="ps_sleep_timer_cancel">Turn off timer</string>
+    <string name="ps_sleep_timer_feedback_15m">Sleep timer set for 15 minutes</string>
+    <string name="ps_sleep_timer_feedback_30m">Sleep timer set for 30 minutes</string>
+    <string name="ps_sleep_timer_feedback_60m">Sleep timer set for 60 minutes</string>
+    <string name="ps_sleep_timer_feedback_end_of_track">Playback will pause at the end of this track</string>
+    <string name="ps_sleep_timer_feedback_off">Sleep timer turned off</string>
+
+    <!-- Settings Chrome & Common -->
+    <string name="ps_settings_title">Settings</string>
+    <string name="ps_settings_back_cd">Back</string>
+    <string name="ps_settings_checking">Checking…</string>
+    <string name="ps_settings_off">Off</string>
+    <string name="ps_settings_action_save">Save</string>
+    <string name="ps_settings_action_delete">Delete</string>
+    <string name="ps_settings_action_cancel">Cancel</string>
+
+    <!-- Settings: Server & Auto-Switch -->
+    <string name="ps_settings_server_title">Server &amp; auto-switch</string>
+    <string name="ps_settings_server_demo_active">Demo Mode active</string>
+    <string name="ps_settings_server_not_connected">Server not connected</string>
+    <string name="ps_settings_server_demo_subtitle">Local catalog for testing without an external server</string>
+    <string name="ps_settings_server_user">User: %1$s</string>
+    <string name="ps_settings_server_opensubsonic">Connected via OpenSubsonic</string>
+    <string name="ps_settings_server_local_url_label">Local URL (Wi-Fi)</string>
+    <string name="ps_settings_server_save_local_url">Save local URL</string>
+    <string name="ps_settings_server_autoswitch_title">Auto-switch on Wi-Fi</string>
+    <string name="ps_settings_server_autoswitch_subtitle">Uses the local URL when connected to your home network.</string>
+    <string name="ps_settings_server_verify_local">Check local connection</string>
+    <string name="ps_settings_server_syncing">Syncing…</string>
+    <string name="ps_settings_server_sync_library">Sync library</string>
+    <string name="ps_settings_server_disconnect">Disconnect</string>
+    <string name="ps_settings_server_using_local">Using local URL</string>
+    <string name="ps_settings_server_using_external">Using external URL</string>
+    <string name="ps_settings_sync_success">Library synced.</string>
+    <string name="ps_settings_sync_error">Could not sync library. Try again.</string>
+    <string name="ps_settings_local_url_invalid">Local URL must start with https:// or http://.</string>
+    <string name="ps_settings_local_url_saved">Local URL saved.</string>
+    <string name="ps_settings_local_url_removed">Local URL removed.</string>
+    <string name="ps_settings_local_check_failed">Could not check local connection.</string>
+    <string name="ps_settings_local_check_active">Local connection active.</string>
+    <string name="ps_settings_local_check_unavailable">Local URL unavailable right now. Using external URL.</string>
+
+    <!-- Settings: Audio Quality & Transcoding -->
+    <string name="ps_settings_audio_title">Quality &amp; transcoding</string>
+    <string name="ps_settings_audio_wifi">Wi-Fi</string>
+    <string name="ps_settings_audio_cellular">Mobile data</string>
+    <string name="ps_settings_audio_downloads">Offline downloads</string>
+    <string name="ps_settings_quality_original_title">Original (FLAC)</string>
+    <string name="ps_settings_quality_original_subtitle">No transcoding · maximum fidelity</string>
+    <string name="ps_settings_quality_opus_title">Opus 192 kbps</string>
+    <string name="ps_settings_quality_opus_subtitle">High quality with lower bandwidth</string>
+    <string name="ps_settings_quality_mp3_title">MP3 128 kbps</string>
+    <string name="ps_settings_quality_mp3_subtitle">Saves mobile data</string>
+    <string name="ps_settings_audio_profile_title">Audio profile</string>
+    <string name="ps_settings_audio_profile_dynamic_title">Dynamic</string>
+    <string name="ps_settings_audio_profile_dynamic_subtitle">Fuller volume and clarity without distortion</string>
+    <string name="ps_settings_audio_profile_natural_title">Natural</string>
+    <string name="ps_settings_audio_profile_natural_subtitle">Original sound with no processing</string>
+    <string name="ps_settings_audio_profile_vocal_title">Vocal clarity</string>
+    <string name="ps_settings_audio_profile_vocal_subtitle">Highlights voices and instruments</string>
+    <string name="ps_settings_replaygain_title">ReplayGain</string>
+    <string name="ps_settings_replaygain_off_subtitle">Keeps each track\'s original volume</string>
+    <string name="ps_settings_replaygain_track_title">Track</string>
+    <string name="ps_settings_replaygain_track_subtitle">Balances volume individually per song</string>
+    <string name="ps_settings_replaygain_album_title">Album</string>
+    <string name="ps_settings_replaygain_album_subtitle">Preserves original dynamics across album tracks</string>
+    <string name="ps_settings_crossfade_title">Crossfade between tracks</string>
+    <string name="ps_settings_crossfade_subtitle">Smooth volume transition between tracks</string>
+    <string name="ps_settings_crossfade_seconds">%1$ds</string>
+
+    <!-- Settings: Offline Storage -->
+    <string name="ps_settings_storage_title">Storage &amp; offline</string>
+    <string name="ps_settings_storage_downloaded_one">1 downloaded track</string>
+    <string name="ps_settings_storage_downloaded_many">%1$d downloaded tracks</string>
+    <string name="ps_settings_storage_stream_cache">Streaming cache · %1$s</string>
+    <string name="ps_settings_storage_offline_only_title">Offline-only mode</string>
+    <string name="ps_settings_storage_offline_only_subtitle">Only plays tracks already downloaded to this device.</string>
+    <string name="ps_settings_storage_download_wifi_title">Download on Wi-Fi only</string>
+    <string name="ps_settings_storage_download_wifi_subtitle">Avoids using mobile data when downloading songs.</string>
+    <string name="ps_settings_storage_cache_limit">Cache limit</string>
+    <string name="ps_settings_storage_clear_cache">Clear cache</string>
+    <string name="ps_settings_storage_remove_downloads">Remove downloads</string>
+    <string name="ps_settings_storage_remove_downloads_message">All downloaded tracks will be deleted from this device. You can download them again anytime.</string>
+    <string name="ps_settings_cache_cleared">Streaming cache cleared.</string>
+    <string name="ps_settings_cache_clear_failed">Could not clear cache.</string>
+    <string name="ps_settings_downloads_cleared">Downloads removed.</string>
+    <string name="ps_settings_downloads_clear_failed">Could not remove downloads.</string>
+
+    <!-- Settings: Integrations -->
+    <string name="ps_settings_slskd_title">Soulseek (slskd)</string>
+    <string name="ps_settings_slskd_url_label">Server address</string>
+    <string name="ps_settings_api_key_label">API key</string>
+    <string name="ps_settings_hide_api_key_cd">Hide API key</string>
+    <string name="ps_settings_show_api_key_cd">Show API key</string>
+    <string name="ps_settings_slskd_testing">Testing…</string>
+    <string name="ps_settings_slskd_test_connection">Test connection</string>
+    <string name="ps_settings_slskd_badge_connected">Connected</string>
+    <string name="ps_settings_slskd_badge_failed">Connection failed</string>
+    <string name="ps_settings_slskd_badge_configured">Configured</string>
+    <string name="ps_settings_slskd_badge_not_configured">Not configured</string>
+    <string name="ps_settings_slskd_url_invalid">slskd URL must start with http:// or https://.</string>
+    <string name="ps_settings_slskd_saved">Soulseek (slskd) settings saved.</string>
+    <string name="ps_settings_slskd_removed">Soulseek (slskd) settings removed.</string>
+    <string name="ps_settings_slskd_saved_incomplete">Saved. Enter both server address and API key to enable.</string>
+    <string name="ps_settings_slskd_test_missing">Enter the slskd server address and API key to test.</string>
+    <string name="ps_settings_slskd_connected">Connected to slskd%1$s and the Soulseek network.</string>
+    <string name="ps_settings_slskd_connected_server_offline">Connected to slskd%1$s, but the Soulseek server is offline.</string>
+    <string name="ps_settings_slskd_connect_failed">Could not connect to slskd. Check the server address and API key.</string>
+    <string name="ps_settings_lastfm_title">Last.fm (optional)</string>
+    <string name="ps_settings_lastfm_subtitle">Deezer works out of the box without a key; add Last.fm to expand recommendations.</string>
+    <string name="ps_settings_lastfm_placeholder">Paste your Last.fm API key</string>
+    <string name="ps_settings_lastfm_saved">Last.fm key saved.</string>
+    <string name="ps_settings_lastfm_removed">Last.fm key removed.</string>
+
+    <!-- Settings: Updates -->
+    <string name="ps_settings_updates_title">Updates</string>
+    <string name="ps_settings_updates_installed_version">Installed version</string>
+    <string name="ps_settings_updates_idle">Check if new versions have been published on GitHub.</string>
+    <string name="ps_settings_updates_checking">Checking for updates…</string>
+    <string name="ps_settings_updates_up_to_date">You\'re already on the latest version.</string>
+    <string name="ps_settings_updates_available">New version available: %1$s</string>
+    <string name="ps_settings_updates_downloading">Downloading %1$s… %2$d%%</string>
+    <string name="ps_settings_updates_ready">Update %1$s ready to install.</string>
+    <string name="ps_settings_updates_check_button">Check for updates</string>
+</resources>

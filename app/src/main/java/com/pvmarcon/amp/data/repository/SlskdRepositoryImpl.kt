@@ -61,10 +61,10 @@ class SlskdRepositoryImpl internal constructor(
     override suspend fun testConnection(config: SlskdConfig): SlskdConnectionResult =
         withContext(ioDispatcher) {
             if (config.baseUrl.isBlank()) {
-                return@withContext SlskdConnectionResult.Error("Informe o endereço do servidor slskd.")
+                return@withContext SlskdConnectionResult.Error("Enter the slskd server address.")
             }
             if (config.apiKey.isBlank()) {
-                return@withContext SlskdConnectionResult.Error("Informe a chave de API do slskd.")
+                return@withContext SlskdConnectionResult.Error("Enter the slskd API key.")
             }
 
             val baseUrl = normalizeBaseUrl(config.baseUrl)
@@ -88,18 +88,18 @@ class SlskdRepositoryImpl internal constructor(
                 throw e
             } catch (e: HttpException) {
                 val message = when (e.code()) {
-                    401, 403 -> "Chave de API do slskd inválida ou sem permissão (HTTP ${e.code()})."
-                    404 -> "Endpoint do slskd não encontrado (HTTP 404). Verifique a URL."
-                    else -> "Erro ao conectar ao slskd (HTTP ${e.code()})."
+                    401, 403 -> "Invalid or unauthorized slskd API key (HTTP ${e.code()})."
+                    404 -> "slskd endpoint not found (HTTP 404). Check the URL."
+                    else -> "Failed to connect to slskd (HTTP ${e.code()})."
                 }
                 SlskdConnectionResult.Error(message)
             } catch (e: IOException) {
                 SlskdConnectionResult.Error(
-                    "Não foi possível alcançar o slskd: ${e.message ?: "verifique o endereço e a rede."}"
+                    "Could not reach slskd: ${e.message ?: "check the address and network."}"
                 )
             } catch (e: Exception) {
                 SlskdConnectionResult.Error(
-                    "Falha inesperada ao testar conexão com o slskd: ${e.message ?: "erro desconhecido."}"
+                    "Unexpected error testing slskd connection: ${e.message ?: "unknown error."}"
                 )
             }
         }
@@ -119,7 +119,7 @@ class SlskdRepositoryImpl internal constructor(
                 Result.success(buildDemoSearchResults(trimmedQuery, qualityFilter))
             } else {
                 Result.failure(
-                    IllegalStateException("Configure o slskd em Ajustes para buscar álbuns no Soulseek.")
+                    IllegalStateException("Configure slskd in Settings to search albums on Soulseek.")
                 )
             }
         }
@@ -139,7 +139,7 @@ class SlskdRepositoryImpl internal constructor(
             )
             searchId = created.id.takeIf { it.isNotBlank() }
                 ?: return@withContext Result.failure(
-                    IllegalStateException("O slskd não retornou um identificador de busca válido.")
+                    IllegalStateException("slskd did not return a valid search ID.")
                 )
 
             val encodedSearchId = encodePathSegment(searchId)
@@ -189,7 +189,7 @@ class SlskdRepositoryImpl internal constructor(
         withContext(ioDispatcher) {
             if (album.files.isEmpty()) {
                 return@withContext Result.failure(
-                    IllegalArgumentException("O álbum selecionado não possui arquivos para download.")
+                    IllegalArgumentException("The selected album has no files to download.")
                 )
             }
 
@@ -200,7 +200,7 @@ class SlskdRepositoryImpl internal constructor(
                     Result.success(Unit)
                 } else {
                     Result.failure(
-                        IllegalStateException("Configure o slskd em Ajustes para enviar downloads.")
+                        IllegalStateException("Configure slskd in Settings to send downloads.")
                     )
                 }
             }
@@ -225,7 +225,7 @@ class SlskdRepositoryImpl internal constructor(
                     Result.success(Unit)
                 } else {
                     Result.failure(
-                        IllegalStateException("Falha ao enviar download para o slskd (HTTP ${response.code()}).")
+                        IllegalStateException("Failed to send download to slskd (HTTP ${response.code()}).")
                     )
                 }
             } catch (e: CancellationException) {
@@ -320,7 +320,7 @@ class SlskdRepositoryImpl internal constructor(
         qualityFilter: SlskdQualityFilter
     ): List<SlskdAlbumResult> {
         val parts = query.split(" - ", limit = 2)
-        val artist = if (parts.size == 2) parts[0].trim() else query.substringBefore(" ").ifBlank { "Artista Demo" }
+        val artist = if (parts.size == 2) parts[0].trim() else query.substringBefore(" ").ifBlank { "Demo Artist" }
         val albumTitle = if (parts.size == 2) parts[1].trim() else query
 
         val responses = listOf(
@@ -332,7 +332,7 @@ class SlskdRepositoryImpl internal constructor(
                 files = (1..10).map { track ->
                     val num = track.toString().padStart(2, '0')
                     SlskdRemoteFile(
-                        filename = "Music\\$artist\\2023 - $albumTitle [FLAC 24-bit]\\$num - Faixa $num.flac",
+                        filename = "Music\\$artist\\2023 - $albumTitle [FLAC 24-bit]\\$num - Track $num.flac",
                         sizeBytes = 68_000_000L,
                         bitRateKbps = 2400,
                         sampleRateHz = 96_000,
@@ -348,7 +348,7 @@ class SlskdRepositoryImpl internal constructor(
                 files = (1..10).map { track ->
                     val num = track.toString().padStart(2, '0')
                     SlskdRemoteFile(
-                        filename = "FLAC/$artist/$albumTitle [FLAC]/$num - Faixa $num.flac",
+                        filename = "FLAC/$artist/$albumTitle [FLAC]/$num - Track $num.flac",
                         sizeBytes = 34_000_000L,
                         bitRateKbps = 980,
                         sampleRateHz = 44_100,
@@ -364,7 +364,7 @@ class SlskdRepositoryImpl internal constructor(
                 files = (1..10).map { track ->
                     val num = track.toString().padStart(2, '0')
                     SlskdRemoteFile(
-                        filename = "Downloads/$artist - $albumTitle [MP3 320]/$num - Faixa $num.mp3",
+                        filename = "Downloads/$artist - $albumTitle [MP3 320]/$num - Track $num.mp3",
                         sizeBytes = 9_500_000L,
                         bitRateKbps = 320,
                         sampleRateHz = 44_100,

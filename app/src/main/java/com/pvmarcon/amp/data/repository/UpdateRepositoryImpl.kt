@@ -71,7 +71,7 @@ class UpdateRepositoryImpl internal constructor(
             try {
                 val repoParts = githubRepo.split('/').filter { it.isNotBlank() }
                 if (repoParts.size != 2) {
-                    val error = UpdateState.Error("Repositório de atualização inválido.")
+                    val error = UpdateState.Error("Invalid update repository.")
                     _updateState.value = error
                     return@withContext error
                 }
@@ -127,14 +127,14 @@ class UpdateRepositoryImpl internal constructor(
                     _updateState.value = UpdateState.UpToDate
                     UpdateState.UpToDate
                 } else {
-                    val error = UpdateState.Error("Não foi possível verificar atualizações (HTTP ${e.code()}).")
+                    val error = UpdateState.Error("Could not check for updates (HTTP ${e.code()}).")
                     _updateState.value = error
                     error
                 }
             } catch (e: Exception) {
                 val error = UpdateState.Error(
                     e.localizedMessage?.takeIf { it.isNotBlank() }
-                        ?: "Não foi possível verificar atualizações."
+                        ?: "Could not check for updates."
                 )
                 _updateState.value = error
                 error
@@ -163,10 +163,10 @@ class UpdateRepositoryImpl internal constructor(
 
                 val computedSha256 = okHttpClient.newCall(apkRequest).execute().use { response ->
                     if (!response.isSuccessful) {
-                        throw IllegalStateException("Falha no download do APK (HTTP ${response.code}).")
+                        throw IllegalStateException("APK download failed (HTTP ${response.code}).")
                     }
                     val body = response.body
-                        ?: throw IllegalStateException("Resposta vazia ao baixar o APK.")
+                        ?: throw IllegalStateException("Empty response while downloading the APK.")
 
                     val totalBytes = body.contentLength()
                     val digest = MessageDigest.getInstance("SHA-256")
@@ -209,7 +209,7 @@ class UpdateRepositoryImpl internal constructor(
                     if (expectedSha256 == null || !expectedSha256.equals(computedSha256, ignoreCase = true)) {
                         apkFile.delete()
                         _updateState.value = UpdateState.Error(
-                            "Falha na verificação de integridade (SHA-256) do APK."
+                            "APK integrity verification (SHA-256) failed."
                         )
                         return@withContext
                     }
@@ -226,7 +226,7 @@ class UpdateRepositoryImpl internal constructor(
                 apkFile.delete()
                 _updateState.value = UpdateState.Error(
                     e.localizedMessage?.takeIf { it.isNotBlank() }
-                        ?: "Erro ao baixar a atualização."
+                        ?: "Failed to download the update."
                 )
             }
         }

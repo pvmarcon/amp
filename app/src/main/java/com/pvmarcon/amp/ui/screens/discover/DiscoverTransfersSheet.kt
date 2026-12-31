@@ -43,10 +43,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.SlskdTransferItem
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -92,16 +94,20 @@ internal fun DiscoverTransfersSheet(
             ) {
                 Column {
                     Text(
-                        text = "Transferências",
+                        text = stringResource(R.string.disc_transfers_title),
                         style = AmpTextStyles.Title3,
                         color = AmpColors.TextPrimary
                     )
                     if (transfers.isNotEmpty()) {
                         val activeCount = transfers.count { it.isInProgress }
-                        val summary = if (activeCount > 0) {
-                            "$activeCount em andamento · ${transfers.size} no total"
-                        } else {
-                            "${transfers.size} itens registrados"
+                        val summary = when {
+                            activeCount > 0 -> stringResource(
+                                R.string.disc_transfers_summary_active,
+                                activeCount,
+                                transfers.size
+                            )
+                            transfers.size == 1 -> stringResource(R.string.disc_transfers_summary_total_one)
+                            else -> stringResource(R.string.disc_transfers_summary_total_many, transfers.size)
                         }
                         Text(
                             text = summary,
@@ -134,7 +140,7 @@ internal fun DiscoverTransfersSheet(
                     }
                     Spacer(modifier = Modifier.width(AmpSpacing.Xxs))
                     Text(
-                        text = "Atualizar",
+                        text = stringResource(R.string.disc_action_refresh),
                         style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
                         color = accentColor
                     )
@@ -173,9 +179,9 @@ internal fun DiscoverTransfersSheet(
                 Spacer(modifier = Modifier.width(AmpSpacing.Xs))
                 Text(
                     text = if (isSyncingLibrary) {
-                        "Sincronizando biblioteca..."
+                        stringResource(R.string.disc_transfers_syncing_library)
                     } else {
-                        "Sincronizar Navidrome"
+                        stringResource(R.string.disc_transfers_sync_navidrome)
                     },
                     style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold)
                 )
@@ -204,7 +210,7 @@ internal fun DiscoverTransfersSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Nenhuma transferência ativa no slskd.",
+                            text = stringResource(R.string.disc_transfers_empty),
                             style = AmpTextStyles.Subhead,
                             color = AmpColors.TextSecondary
                         )
@@ -245,10 +251,26 @@ private fun SlskdTransferRow(
     val percentInt = item.percentComplete.roundToInt().coerceIn(0, 100)
 
     val (stateLabel, stateColor, stateIcon) = when {
-        item.isCompleted -> Triple("Concluído", AmpColors.Success, Icons.Rounded.CheckCircle)
-        item.isFailed -> Triple("Falhou", AmpColors.Error, Icons.Rounded.ErrorOutline)
-        item.isInProgress -> Triple("Baixando", accentColor, Icons.Rounded.Download)
-        else -> Triple(item.state.ifBlank { "Na fila" }, AmpColors.TextSecondary, Icons.Rounded.Download)
+        item.isCompleted -> Triple(
+            stringResource(R.string.disc_transfer_state_completed),
+            AmpColors.Success,
+            Icons.Rounded.CheckCircle
+        )
+        item.isFailed -> Triple(
+            stringResource(R.string.disc_transfer_state_failed),
+            AmpColors.Error,
+            Icons.Rounded.ErrorOutline
+        )
+        item.isInProgress -> Triple(
+            stringResource(R.string.disc_transfer_state_downloading),
+            accentColor,
+            Icons.Rounded.Download
+        )
+        else -> Triple(
+            item.state.ifBlank { stringResource(R.string.disc_transfer_state_queued) },
+            AmpColors.TextSecondary,
+            Icons.Rounded.Download
+        )
     }
 
     Column(

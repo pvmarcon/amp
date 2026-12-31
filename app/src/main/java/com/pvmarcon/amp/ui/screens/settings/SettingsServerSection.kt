@@ -34,11 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.ActiveEndpointInfo
 import com.pvmarcon.amp.domain.model.ServerConfig
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -76,19 +78,24 @@ internal fun SettingsServerSection(
         unfocusedPlaceholderColor = AmpColors.TextTertiary
     )
 
-    SettingsSectionCard(title = "Servidor e auto-switch") {
+    SettingsSectionCard(title = stringResource(R.string.ps_settings_server_title)) {
         val isDemo = serverConfig?.isDemoMode == true
         val statusColor = if (isDemo) AmpColors.Warning else AmpColors.Success
+        val notConnectedLabel = stringResource(R.string.ps_settings_server_not_connected)
         val statusTitle = if (isDemo) {
-            "Modo Demo ativo"
+            stringResource(R.string.ps_settings_server_demo_active)
         } else {
-            serverConfig?.baseUrl?.ifBlank { "Servidor não conectado" } ?: "Servidor não conectado"
+            serverConfig?.baseUrl?.ifBlank { notConnectedLabel } ?: notConnectedLabel
         }
         val statusSubtitle = if (isDemo) {
-            "Catálogo local para testes sem servidor externo"
+            stringResource(R.string.ps_settings_server_demo_subtitle)
         } else {
-            serverConfig?.username?.takeIf { it.isNotBlank() }?.let { "Usuário: $it" }
-                ?: "Conectado via OpenSubsonic"
+            val username = serverConfig?.username?.takeIf { it.isNotBlank() }
+            if (username != null) {
+                stringResource(R.string.ps_settings_server_user, username)
+            } else {
+                stringResource(R.string.ps_settings_server_opensubsonic)
+            }
         }
 
         Row(
@@ -129,7 +136,7 @@ internal fun SettingsServerSection(
 
             Column(verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)) {
                 Text(
-                    text = "URL local (Wi-Fi)",
+                    text = stringResource(R.string.ps_settings_server_local_url_label),
                     style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.Medium),
                     color = AmpColors.TextPrimary
                 )
@@ -168,12 +175,15 @@ internal fun SettingsServerSection(
                     .height(AmpSpacing.TouchTargetMin)
                     .testTag("settings_save_local_url")
             ) {
-                Text(text = "Salvar URL local", style = AmpTextStyles.Headline)
+                Text(
+                    text = stringResource(R.string.ps_settings_server_save_local_url),
+                    style = AmpTextStyles.Headline
+                )
             }
 
             SettingsSwitchRow(
-                title = "Trocar automaticamente no Wi-Fi",
-                subtitle = "Usa a URL local quando conectado à rede doméstica.",
+                title = stringResource(R.string.ps_settings_server_autoswitch_title),
+                subtitle = stringResource(R.string.ps_settings_server_autoswitch_subtitle),
                 checked = serverConfig.autoSwitchLocalUrl,
                 onCheckedChange = onAutoSwitchChange,
                 accentColor = accentColor,
@@ -201,7 +211,7 @@ internal fun SettingsServerSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-                    Text(text = "Verificando…", style = AmpTextStyles.Headline)
+                    Text(text = stringResource(R.string.ps_settings_checking), style = AmpTextStyles.Headline)
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.Wifi,
@@ -209,7 +219,10 @@ internal fun SettingsServerSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-                    Text(text = "Verificar conexão local", style = AmpTextStyles.Headline)
+                    Text(
+                        text = stringResource(R.string.ps_settings_server_verify_local),
+                        style = AmpTextStyles.Headline
+                    )
                 }
             }
 
@@ -253,7 +266,7 @@ internal fun SettingsServerSection(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-                Text(text = "Sincronizando…", style = AmpTextStyles.Headline)
+                Text(text = stringResource(R.string.ps_settings_server_syncing), style = AmpTextStyles.Headline)
             } else {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
@@ -261,7 +274,7 @@ internal fun SettingsServerSection(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-                Text(text = "Sincronizar biblioteca", style = AmpTextStyles.Headline)
+                Text(text = stringResource(R.string.ps_settings_server_sync_library), style = AmpTextStyles.Headline)
             }
         }
 
@@ -283,14 +296,18 @@ internal fun SettingsServerSection(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-            Text(text = "Desconectar", style = AmpTextStyles.Headline)
+            Text(text = stringResource(R.string.ps_settings_server_disconnect), style = AmpTextStyles.Headline)
         }
     }
 }
 
 @Composable
 private fun ActiveEndpointBadge(isLocal: Boolean) {
-    val badgeLabel = if (isLocal) "Usando URL local" else "Usando URL externa"
+    val badgeLabel = if (isLocal) {
+        stringResource(R.string.ps_settings_server_using_local)
+    } else {
+        stringResource(R.string.ps_settings_server_using_external)
+    }
     val badgeTint = if (isLocal) AmpColors.Success else AmpColors.TextSecondary
 
     Row(

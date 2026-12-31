@@ -1,5 +1,6 @@
 package com.pvmarcon.amp.ui.screens.player
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,11 +23,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.SleepTimerMode
 import com.pvmarcon.amp.domain.model.SleepTimerState
 import com.pvmarcon.amp.ui.components.formatDurationMs
@@ -36,19 +39,22 @@ import com.pvmarcon.amp.ui.theme.AmpSpacing
 import com.pvmarcon.amp.ui.theme.AmpTextStyles
 import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
 
-internal fun formatSleepTimerShortLabel(sleepTimer: SleepTimerState): String? = when {
+internal fun formatSleepTimerShortLabel(
+    sleepTimer: SleepTimerState,
+    endOfTrackLabel: String
+): String? = when {
     !sleepTimer.isActive -> null
-    sleepTimer.mode == SleepTimerMode.END_OF_TRACK -> "Fim"
+    sleepTimer.mode == SleepTimerMode.END_OF_TRACK -> endOfTrackLabel
     sleepTimer.remainingMs != null -> formatDurationMs(sleepTimer.remainingMs)
     else -> null
 }
 
-internal fun sleepTimerFeedbackMessage(mode: SleepTimerMode): String = when (mode) {
-    SleepTimerMode.MINUTES_15 -> "Temporizador definido para 15 minutos"
-    SleepTimerMode.MINUTES_30 -> "Temporizador definido para 30 minutos"
-    SleepTimerMode.MINUTES_60 -> "Temporizador definido para 60 minutos"
-    SleepTimerMode.END_OF_TRACK -> "Reprodução pausará no fim da faixa"
-    SleepTimerMode.OFF -> "Temporizador desativado"
+internal fun sleepTimerFeedbackMessage(context: Context, mode: SleepTimerMode): String = when (mode) {
+    SleepTimerMode.MINUTES_15 -> context.getString(R.string.ps_sleep_timer_feedback_15m)
+    SleepTimerMode.MINUTES_30 -> context.getString(R.string.ps_sleep_timer_feedback_30m)
+    SleepTimerMode.MINUTES_60 -> context.getString(R.string.ps_sleep_timer_feedback_60m)
+    SleepTimerMode.END_OF_TRACK -> context.getString(R.string.ps_sleep_timer_feedback_end_of_track)
+    SleepTimerMode.OFF -> context.getString(R.string.ps_sleep_timer_feedback_off)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,7 +84,7 @@ internal fun SleepTimerBottomSheet(
                 .testTag("now_playing_sleep_timer_sheet")
         ) {
             Text(
-                text = "Temporizador de sono",
+                text = stringResource(R.string.ps_sleep_timer_title),
                 style = AmpTextStyles.Headline,
                 color = AmpColors.TextPrimary,
                 modifier = Modifier.padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Xs)
@@ -91,10 +97,10 @@ internal fun SleepTimerBottomSheet(
             )
 
             val options = listOf(
-                SleepTimerMode.MINUTES_15 to ("15 minutos" to "sleep_timer_15m"),
-                SleepTimerMode.MINUTES_30 to ("30 minutos" to "sleep_timer_30m"),
-                SleepTimerMode.MINUTES_60 to ("60 minutos" to "sleep_timer_60m"),
-                SleepTimerMode.END_OF_TRACK to ("No fim da faixa" to "sleep_timer_end_of_track")
+                SleepTimerMode.MINUTES_15 to (stringResource(R.string.ps_sleep_timer_15m) to "sleep_timer_15m"),
+                SleepTimerMode.MINUTES_30 to (stringResource(R.string.ps_sleep_timer_30m) to "sleep_timer_30m"),
+                SleepTimerMode.MINUTES_60 to (stringResource(R.string.ps_sleep_timer_60m) to "sleep_timer_60m"),
+                SleepTimerMode.END_OF_TRACK to (stringResource(R.string.ps_sleep_timer_end_of_track) to "sleep_timer_end_of_track")
             )
 
             options.forEach { (mode, labelAndTag) ->
@@ -123,7 +129,7 @@ internal fun SleepTimerBottomSheet(
                     if (isSelected) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = "Selecionado",
+                            contentDescription = stringResource(R.string.ps_selected_cd),
                             tint = dynamicColors.accent,
                             modifier = Modifier.size(20.dp)
                         )
@@ -148,7 +154,7 @@ internal fun SleepTimerBottomSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Desativar temporizador",
+                        text = stringResource(R.string.ps_sleep_timer_cancel),
                         style = AmpTextStyles.Body,
                         color = AmpColors.Error
                     )

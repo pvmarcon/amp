@@ -37,7 +37,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -173,7 +175,7 @@ internal fun NowPlayingArtworkGestureBox(
         ArtworkImage(
             coverArtId = song.coverArtId,
             coverArtUrl = coverArtUrl,
-            contentDescription = "Capa de ${song.album}",
+            contentDescription = stringResource(R.string.ps_now_playing_artwork_cd, song.album),
             cornerRadius = AmpRadii.Large,
             modifier = Modifier
                 .widthIn(max = 320.dp)

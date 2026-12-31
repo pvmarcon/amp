@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.SlskdAlbumResult
 import com.pvmarcon.amp.domain.model.SlskdQualityFilter
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -107,7 +109,7 @@ internal fun DiscoverSlskdSearchTab(
                 textStyle = AmpTextStyles.Body.copy(color = AmpColors.TextPrimary),
                 placeholder = {
                     Text(
-                        text = "Artista ou álbum no Soulseek",
+                        text = stringResource(R.string.disc_slskd_search_hint),
                         style = AmpTextStyles.Body,
                         color = AmpColors.TextSecondary,
                         maxLines = 1,
@@ -131,7 +133,7 @@ internal fun DiscoverSlskdSearchTab(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Limpar busca",
+                                contentDescription = stringResource(R.string.disc_slskd_clear_search_cd),
                                 tint = AmpColors.TextSecondary
                             )
                         }
@@ -173,7 +175,7 @@ internal fun DiscoverSlskdSearchTab(
                 contentPadding = PaddingValues(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Sm)
             ) {
                 Text(
-                    text = "Buscar",
+                    text = stringResource(R.string.disc_slskd_search_action),
                     style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold)
                 )
             }
@@ -192,6 +194,12 @@ internal fun DiscoverSlskdSearchTab(
                 contentType = { "slskd_quality_filter" }
             ) { filter ->
                 val isSelected = filter == qualityFilter
+                val filterLabel = when (filter) {
+                    SlskdQualityFilter.FLAC_ONLY -> stringResource(R.string.disc_slskd_filter_flac_only)
+                    SlskdQualityFilter.LOSSLESS -> stringResource(R.string.disc_slskd_filter_lossless)
+                    SlskdQualityFilter.MP3_320_PLUS -> stringResource(R.string.disc_slskd_filter_mp3_320_plus)
+                    SlskdQualityFilter.ANY -> stringResource(R.string.disc_slskd_filter_any)
+                }
                 Box(
                     modifier = Modifier
                         .defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
@@ -209,7 +217,7 @@ internal fun DiscoverSlskdSearchTab(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = filter.label,
+                        text = filterLabel,
                         style = AmpTextStyles.Footnote.copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                         ),
@@ -237,7 +245,7 @@ internal fun DiscoverSlskdSearchTab(
                             strokeWidth = 2.5.dp
                         )
                         Text(
-                            text = "Buscando álbuns no Soulseek...",
+                            text = stringResource(R.string.disc_slskd_searching),
                             style = AmpTextStyles.Subhead,
                             color = AmpColors.TextSecondary
                         )
@@ -281,7 +289,7 @@ internal fun DiscoverSlskdSearchTab(
                             )
                         ) {
                             Text(
-                                text = "Tentar novamente",
+                                text = stringResource(R.string.disc_action_retry),
                                 style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold)
                             )
                         }
@@ -308,12 +316,12 @@ internal fun DiscoverSlskdSearchTab(
                             modifier = Modifier.size(40.dp)
                         )
                         Text(
-                            text = "Buscar no Soulseek",
+                            text = stringResource(R.string.disc_slskd_idle_title),
                             style = AmpTextStyles.Title3,
                             color = AmpColors.TextPrimary
                         )
                         Text(
-                            text = "Pesquise por artista ou álbum para encontrar lançamentos em FLAC e enviar direto para o slskd.",
+                            text = stringResource(R.string.disc_slskd_idle_subtitle),
                             style = AmpTextStyles.Subhead,
                             color = AmpColors.TextSecondary,
                             textAlign = TextAlign.Center
@@ -331,7 +339,7 @@ internal fun DiscoverSlskdSearchTab(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Nenhum álbum encontrado para \"${searchQuery.trim()}\". Tente outro termo ou ajuste o filtro de qualidade.",
+                        text = stringResource(R.string.disc_slskd_empty_results, searchQuery.trim()),
                         style = AmpTextStyles.Subhead,
                         color = AmpColors.TextSecondary,
                         textAlign = TextAlign.Center

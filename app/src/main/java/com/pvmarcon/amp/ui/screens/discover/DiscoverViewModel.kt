@@ -1,7 +1,10 @@
 package com.pvmarcon.amp.ui.screens.discover
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.ExternalRecommendation
 import com.pvmarcon.amp.domain.model.SlskdAlbumResult
 import com.pvmarcon.amp.domain.model.SlskdQualityFilter
@@ -10,7 +13,9 @@ import com.pvmarcon.amp.domain.repository.DiscoveryRepository
 import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.domain.repository.SlskdRepository
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,9 +25,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class DiscoverTab(val label: String) {
-    FOR_YOU("Para você"),
-    SLSKD("Soulseek")
+enum class DiscoverTab(@StringRes val labelRes: Int) {
+    FOR_YOU(R.string.disc_tab_for_you),
+    SLSKD(R.string.disc_tab_soulseek)
 }
 
 data class DiscoverUiState(
@@ -53,6 +58,7 @@ data class DiscoverUiState(
 
 @HiltViewModel
 class DiscoverViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val discoveryRepository: DiscoveryRepository,
     private val slskdRepository: SlskdRepository,
     private val libraryRepository: LibraryRepository,
@@ -163,7 +169,7 @@ class DiscoverViewModel @Inject constructor(
                         it.copy(
                             isLoadingRecommendations = false,
                             recommendationsError = error.message?.takeIf { msg -> msg.isNotBlank() }
-                                ?: "Não foi possível carregar as recomendações. Tente novamente."
+                                ?: localizedString(R.string.disc_error_load_recommendations)
                         )
                     }
                 }
@@ -253,7 +259,7 @@ class DiscoverViewModel @Inject constructor(
                             isSearchingSlskd = false,
                             hasSearchedSlskd = true,
                             slskdError = error.message?.takeIf { msg -> msg.isNotBlank() }
-                                ?: "Não foi possível buscar no slskd. Verifique a conexão e tente novamente."
+                                ?: localizedString(R.string.disc_error_slskd_search)
                         )
                     }
                 }
@@ -276,7 +282,7 @@ class DiscoverViewModel @Inject constructor(
                     _uiState.update { state ->
                         state.copy(
                             enqueuedAlbumIds = state.enqueuedAlbumIds + album.id,
-                            snackbarMessage = "Download enviado para o slskd"
+                            snackbarMessage = localizedString(R.string.disc_msg_download_enqueued)
                         )
                     }
                     refreshTransfers()
@@ -285,7 +291,7 @@ class DiscoverViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             snackbarMessage = error.message?.takeIf { msg -> msg.isNotBlank() }
-                                ?: "Não foi possível enviar o download para o slskd."
+                                ?: localizedString(R.string.disc_error_download_enqueue)
                         )
                     }
                 }
@@ -337,7 +343,7 @@ class DiscoverViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isSyncingLibrary = false,
-                            snackbarMessage = "Biblioteca sincronizada com o Navidrome"
+                            snackbarMessage = localizedString(R.string.disc_msg_library_synced)
                         )
                     }
                 }
@@ -346,7 +352,7 @@ class DiscoverViewModel @Inject constructor(
                         it.copy(
                             isSyncingLibrary = false,
                             snackbarMessage = error.message?.takeIf { msg -> msg.isNotBlank() }
-                                ?: "Não foi possível sincronizar a biblioteca."
+                                ?: localizedString(R.string.disc_error_library_sync)
                         )
                     }
                 }
@@ -355,5 +361,14 @@ class DiscoverViewModel @Inject constructor(
 
     fun clearSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
+    }
+
+    private fun localizedString(@StringRes resId: Int, vararg formatArgs: Any): String {
+        val localized = AppLocaleHelper.localizedContext(appContext)
+        return if (formatArgs.isEmpty()) {
+            localized.getString(resId)
+        } else {
+            localized.getString(resId, *formatArgs)
+        }
     }
 }

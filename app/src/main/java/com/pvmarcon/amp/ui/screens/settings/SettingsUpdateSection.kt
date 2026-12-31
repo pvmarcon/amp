@@ -19,9 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pvmarcon.amp.BuildConfig
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.UpdateState
 import com.pvmarcon.amp.ui.components.UpdateAvailableBanner
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -38,14 +40,14 @@ internal fun SettingsUpdateSection(
     onOpenUpdateSheet: () -> Unit,
     onCheckForUpdates: () -> Unit
 ) {
-    SettingsSectionCard(title = "Atualizações") {
+    SettingsSectionCard(title = stringResource(R.string.ps_settings_updates_title)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Versão instalada",
+                text = stringResource(R.string.ps_settings_updates_installed_version),
                 style = AmpTextStyles.Body,
                 color = AmpColors.TextPrimary
             )
@@ -58,15 +60,15 @@ internal fun SettingsUpdateSection(
         }
 
         val updateStatusText = when (val state = updateState) {
-            is UpdateState.Idle -> "Verifique se há novas versões publicadas no GitHub."
-            is UpdateState.Checking -> "Verificando atualizações…"
-            is UpdateState.UpToDate -> "Você já está na versão mais recente."
-            is UpdateState.Available -> "Nova versão disponível: ${state.release.tagName}"
+            is UpdateState.Idle -> stringResource(R.string.ps_settings_updates_idle)
+            is UpdateState.Checking -> stringResource(R.string.ps_settings_updates_checking)
+            is UpdateState.UpToDate -> stringResource(R.string.ps_settings_updates_up_to_date)
+            is UpdateState.Available -> stringResource(R.string.ps_settings_updates_available, state.release.tagName)
             is UpdateState.Downloading -> {
                 val pct = (state.progress.coerceIn(0f, 1f) * 100).toInt()
-                "Baixando ${state.release.tagName}… $pct%"
+                stringResource(R.string.ps_settings_updates_downloading, state.release.tagName, pct)
             }
-            is UpdateState.ReadyToInstall -> "Atualização ${state.release.tagName} pronta para instalar."
+            is UpdateState.ReadyToInstall -> stringResource(R.string.ps_settings_updates_ready, state.release.tagName)
             is UpdateState.Error -> state.message
         }
 
@@ -109,7 +111,7 @@ internal fun SettingsUpdateSection(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-                Text(text = "Verificando…", style = AmpTextStyles.Headline)
+                Text(text = stringResource(R.string.ps_settings_checking), style = AmpTextStyles.Headline)
             } else {
                 Icon(
                     imageVector = Icons.Rounded.SystemUpdate,
@@ -117,7 +119,7 @@ internal fun SettingsUpdateSection(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-                Text(text = "Verificar atualizações", style = AmpTextStyles.Headline)
+                Text(text = stringResource(R.string.ps_settings_updates_check_button), style = AmpTextStyles.Headline)
             }
         }
     }

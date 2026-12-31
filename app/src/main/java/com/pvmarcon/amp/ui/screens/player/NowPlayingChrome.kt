@@ -28,12 +28,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -80,13 +82,15 @@ internal fun NowPlayingTopBar(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Minimizar reprodutor",
+                    contentDescription = stringResource(R.string.ps_now_playing_collapse_cd),
                     tint = AmpColors.TextPrimary,
                     modifier = Modifier.size(30.dp)
                 )
             }
 
             val albumId = song.albumId
+            val albumDisplay = albumTitle.ifBlank { song.artist }
+            val goToAlbumLabel = stringResource(R.string.ps_now_playing_go_to_album_cd, albumDisplay)
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -96,7 +100,7 @@ internal fun NowPlayingTopBar(
                         if (albumId != null) {
                             Modifier.clickable(
                                 role = Role.Button,
-                                onClickLabel = "Ir para o álbum ${albumTitle.ifBlank { song.artist }}"
+                                onClickLabel = goToAlbumLabel
                             ) { onOpenAlbum(albumId) }
                         } else {
                             Modifier
@@ -108,13 +112,13 @@ internal fun NowPlayingTopBar(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "Tocando de",
+                    text = stringResource(R.string.ps_now_playing_playing_from),
                     style = AmpTextStyles.Caption1,
                     color = AmpColors.TextSecondary,
                     maxLines = 1
                 )
                 Text(
-                    text = albumTitle.ifBlank { song.artist },
+                    text = albumDisplay,
                     style = AmpTextStyles.Footnote.copy(fontWeight = FontWeight.SemiBold),
                     color = AmpColors.TextPrimary,
                     maxLines = 1,
@@ -130,7 +134,7 @@ internal fun NowPlayingTopBar(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.MoreHoriz,
-                    contentDescription = "Mais opções da faixa",
+                    contentDescription = stringResource(R.string.ps_now_playing_more_options_cd),
                     tint = AmpColors.TextPrimary,
                     modifier = Modifier.size(26.dp)
                 )
@@ -178,7 +182,7 @@ internal fun NowPlayingModeBar(
     ) {
         ModeTabButton(
             icon = Icons.Rounded.Album,
-            label = "Player",
+            label = stringResource(R.string.ps_now_playing_tab_player),
             isSelected = activeMode == NowPlayingMode.PLAYER,
             accentColor = dynamicColors.accent,
             onClick = { onSelectMode(NowPlayingMode.PLAYER) },
@@ -186,7 +190,7 @@ internal fun NowPlayingModeBar(
         )
         ModeTabButton(
             icon = Icons.AutoMirrored.Rounded.QueueMusic,
-            label = "Fila",
+            label = stringResource(R.string.ps_now_playing_tab_queue),
             isSelected = activeMode == NowPlayingMode.QUEUE,
             accentColor = dynamicColors.accent,
             onClick = { onSelectMode(NowPlayingMode.QUEUE) },

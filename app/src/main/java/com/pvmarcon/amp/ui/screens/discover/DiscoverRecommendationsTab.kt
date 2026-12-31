@@ -40,12 +40,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.ExternalRecommendation
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -85,7 +87,7 @@ internal fun DiscoverRecommendationsTab(
                         strokeWidth = 2.5.dp
                     )
                     Text(
-                        text = "Buscando recomendações...",
+                        text = stringResource(R.string.disc_rec_loading),
                         style = AmpTextStyles.Subhead,
                         color = AmpColors.TextSecondary
                     )
@@ -97,9 +99,9 @@ internal fun DiscoverRecommendationsTab(
             DiscoverRecommendationsMessageState(
                 icon = Icons.Rounded.ErrorOutline,
                 iconTint = AmpColors.Error,
-                title = "Não foi possível carregar recomendações",
+                title = stringResource(R.string.disc_rec_error_title),
                 subtitle = errorMessage,
-                actionLabel = "Tentar novamente",
+                actionLabel = stringResource(R.string.disc_action_retry),
                 actionTestTag = "discover_recommendations_retry_button",
                 accentColor = accentColor,
                 onAccentColor = onAccentColor,
@@ -112,9 +114,9 @@ internal fun DiscoverRecommendationsTab(
             DiscoverRecommendationsMessageState(
                 icon = Icons.Rounded.AutoAwesome,
                 iconTint = accentColor,
-                title = "Nenhuma recomendação ainda",
-                subtitle = "Ouça alguns álbuns da sua biblioteca para gerar recomendações personalizadas.",
-                actionLabel = "Atualizar",
+                title = stringResource(R.string.disc_rec_empty_title),
+                subtitle = stringResource(R.string.disc_rec_empty_subtitle),
+                actionLabel = stringResource(R.string.disc_action_refresh),
                 actionTestTag = "discover_recommendations_empty_refresh_button",
                 accentColor = accentColor,
                 onAccentColor = onAccentColor,
@@ -147,7 +149,7 @@ internal fun DiscoverRecommendationsTab(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Baseado no seu gosto",
+                            text = stringResource(R.string.disc_rec_section_header),
                             style = AmpTextStyles.Footnote,
                             color = AmpColors.TextSecondary
                         )
@@ -175,7 +177,7 @@ internal fun DiscoverRecommendationsTab(
                             }
                             Spacer(modifier = Modifier.width(AmpSpacing.Xxs))
                             Text(
-                                text = "Atualizar",
+                                text = stringResource(R.string.disc_action_refresh),
                                 style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
                                 color = accentColor
                             )
@@ -247,7 +249,7 @@ private fun RecommendationCard(
             ArtworkImage(
                 coverArtId = resolvedCoverId,
                 coverArtUrl = recommendation.coverArtUrl,
-                contentDescription = "Capa de ${recommendation.albumTitle}",
+                contentDescription = stringResource(R.string.disc_rec_cover_cd, recommendation.albumTitle),
                 cornerRadius = artworkCorner,
                 modifier = Modifier.size(84.dp)
             )
@@ -333,7 +335,7 @@ private fun RecommendationCard(
                 )
                 Spacer(modifier = Modifier.width(AmpSpacing.Xs))
                 Text(
-                    text = "Na biblioteca",
+                    text = stringResource(R.string.disc_rec_in_library),
                     style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
                     color = AmpColors.TextPrimary
                 )
@@ -359,7 +361,7 @@ private fun RecommendationCard(
                 )
                 Spacer(modifier = Modifier.width(AmpSpacing.Xs))
                 Text(
-                    text = "Buscar no slskd",
+                    text = stringResource(R.string.disc_rec_search_slskd),
                     style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold)
                 )
             }

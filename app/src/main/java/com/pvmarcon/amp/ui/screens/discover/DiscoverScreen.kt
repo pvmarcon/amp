@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.ui.navigation.AmpRoutes
 import com.pvmarcon.amp.ui.navigation.LocalTabReselectSignal
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -214,7 +216,7 @@ private fun DiscoverHeader(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = "Descobrir",
+            text = stringResource(R.string.disc_title),
             style = AmpTextStyles.LargeTitle,
             color = AmpColors.TextPrimary
         )
@@ -233,9 +235,9 @@ private fun DiscoverHeader(
                     Icon(
                         imageVector = Icons.Rounded.Download,
                         contentDescription = if (activeTransferCount > 0) {
-                            "Transferências, $activeTransferCount em andamento"
+                            stringResource(R.string.disc_transfers_active_cd, activeTransferCount)
                         } else {
-                            "Transferências"
+                            stringResource(R.string.disc_transfers_cd)
                         },
                         tint = AmpColors.TextPrimary
                     )
@@ -268,7 +270,7 @@ private fun DiscoverHeader(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
-                    contentDescription = "Ajustes",
+                    contentDescription = stringResource(R.string.disc_settings_cd),
                     tint = AmpColors.TextPrimary
                 )
             }
@@ -312,7 +314,7 @@ private fun DiscoverSegmentedTabs(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = tab.label,
+                    text = stringResource(tab.labelRes),
                     style = AmpTextStyles.Subhead.copy(
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                     ),

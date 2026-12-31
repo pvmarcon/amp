@@ -39,12 +39,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
@@ -77,7 +79,7 @@ internal fun SettingsIntegrationsSection(
     var showSlskdApiKey by rememberSaveable { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(AmpSpacing.Lg)) {
-        SettingsSectionCard(title = "Soulseek (slskd)") {
+        SettingsSectionCard(title = stringResource(R.string.ps_settings_slskd_title)) {
             val isConfigured = uiState.slskdUrlInput.isNotBlank() && uiState.slskdApiKeyInput.isNotBlank()
             SlskdStatusBadge(
                 connected = uiState.slskdConnected,
@@ -86,7 +88,7 @@ internal fun SettingsIntegrationsSection(
 
             Column(verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)) {
                 Text(
-                    text = "Endereço do servidor",
+                    text = stringResource(R.string.ps_settings_slskd_url_label),
                     style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.Medium),
                     color = AmpColors.TextPrimary
                 )
@@ -115,7 +117,7 @@ internal fun SettingsIntegrationsSection(
 
             Column(verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)) {
                 Text(
-                    text = "Chave de API",
+                    text = stringResource(R.string.ps_settings_api_key_label),
                     style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.Medium),
                     color = AmpColors.TextPrimary
                 )
@@ -141,9 +143,9 @@ internal fun SettingsIntegrationsSection(
                                     Icons.Rounded.Visibility
                                 },
                                 contentDescription = if (showSlskdApiKey) {
-                                    "Ocultar chave de API"
+                                    stringResource(R.string.ps_settings_hide_api_key_cd)
                                 } else {
-                                    "Mostrar chave de API"
+                                    stringResource(R.string.ps_settings_show_api_key_cd)
                                 },
                                 tint = AmpColors.TextSecondary
                             )
@@ -173,7 +175,7 @@ internal fun SettingsIntegrationsSection(
                     .height(AmpSpacing.TouchTargetMin)
                     .testTag("settings_slskd_save")
             ) {
-                Text(text = "Salvar", style = AmpTextStyles.Headline)
+                Text(text = stringResource(R.string.ps_settings_action_save), style = AmpTextStyles.Headline)
             }
 
             OutlinedButton(
@@ -197,7 +199,7 @@ internal fun SettingsIntegrationsSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-                    Text(text = "Testando…", style = AmpTextStyles.Headline)
+                    Text(text = stringResource(R.string.ps_settings_slskd_testing), style = AmpTextStyles.Headline)
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.Link,
@@ -205,7 +207,10 @@ internal fun SettingsIntegrationsSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-                    Text(text = "Testar conexão", style = AmpTextStyles.Headline)
+                    Text(
+                        text = stringResource(R.string.ps_settings_slskd_test_connection),
+                        style = AmpTextStyles.Headline
+                    )
                 }
             }
 
@@ -224,16 +229,16 @@ internal fun SettingsIntegrationsSection(
             }
         }
 
-        SettingsSectionCard(title = "Last.fm (opcional)") {
+        SettingsSectionCard(title = stringResource(R.string.ps_settings_lastfm_title)) {
             Text(
-                text = "Deezer já funciona sem chave; adicione Last.fm se quiser ampliar as recomendações.",
+                text = stringResource(R.string.ps_settings_lastfm_subtitle),
                 style = AmpTextStyles.Footnote,
                 color = AmpColors.TextSecondary
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)) {
                 Text(
-                    text = "Chave de API",
+                    text = stringResource(R.string.ps_settings_api_key_label),
                     style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.Medium),
                     color = AmpColors.TextPrimary
                 )
@@ -244,7 +249,7 @@ internal fun SettingsIntegrationsSection(
                     textStyle = AmpTextStyles.Body,
                     placeholder = {
                         Text(
-                            text = "Cole sua chave de API do Last.fm",
+                            text = stringResource(R.string.ps_settings_lastfm_placeholder),
                             style = AmpTextStyles.Body
                         )
                     },
@@ -272,7 +277,7 @@ internal fun SettingsIntegrationsSection(
                     .height(AmpSpacing.TouchTargetMin)
                     .testTag("settings_lastfm_save")
             ) {
-                Text(text = "Salvar", style = AmpTextStyles.Headline)
+                Text(text = stringResource(R.string.ps_settings_action_save), style = AmpTextStyles.Headline)
             }
 
             uiState.lastFmStatusMessage?.takeIf { it.isNotBlank() }?.let { message ->
@@ -294,21 +299,25 @@ private fun SlskdStatusBadge(
 ) {
     val (label, icon, tint, backgroundColor, borderColor) = when (connected) {
         true -> BadgeVisuals(
-            label = "Conectado",
+            label = stringResource(R.string.ps_settings_slskd_badge_connected),
             icon = Icons.Rounded.CheckCircle,
             tint = AmpColors.Success,
             background = AmpColors.Success.copy(alpha = 0.14f),
             border = AmpColors.Success.copy(alpha = 0.4f)
         )
         false -> BadgeVisuals(
-            label = "Falha na conexão",
+            label = stringResource(R.string.ps_settings_slskd_badge_failed),
             icon = Icons.Rounded.ErrorOutline,
             tint = AmpColors.Error,
             background = AmpColors.Error.copy(alpha = 0.14f),
             border = AmpColors.Error.copy(alpha = 0.4f)
         )
         null -> BadgeVisuals(
-            label = if (isConfigured) "Configurado" else "Não configurado",
+            label = if (isConfigured) {
+                stringResource(R.string.ps_settings_slskd_badge_configured)
+            } else {
+                stringResource(R.string.ps_settings_slskd_badge_not_configured)
+            },
             icon = Icons.Rounded.RadioButtonUnchecked,
             tint = if (isConfigured) AmpColors.TextPrimary else AmpColors.TextSecondary,
             background = AmpColors.Surface2,

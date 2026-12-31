@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Discover Header & Tabs -->
+    <string name="disc_title">Discover</string>
+    <string name="disc_transfers_cd">Transfers</string>
+    <string name="disc_transfers_active_cd">Transfers, %1$d in progress</string>
+    <string name="disc_settings_cd">Settings</string>
+    <string name="disc_tab_for_you">For you</string>
+    <string name="disc_tab_soulseek">Soulseek</string>
+
+    <!-- Common Actions -->
+    <string name="disc_action_retry">Try again</string>
+    <string name="disc_action_refresh">Refresh</string>
+
+    <!-- ViewModel Messages & Errors -->
+    <string name="disc_error_load_recommendations">Could not load recommendations. Try again.</string>
+    <string name="disc_error_slskd_search">Could not search slskd. Check your connection and try again.</string>
+    <string name="disc_msg_download_enqueued">Download sent to slskd</string>
+    <string name="disc_error_download_enqueue">Could not send the download to slskd.</string>
+    <string name="disc_msg_library_synced">Library synced with Navidrome</string>
+    <string name="disc_error_library_sync">Could not sync the library.</string>
+
+    <!-- Recommendations Tab -->
+    <string name="disc_rec_loading">Finding recommendations...</string>
+    <string name="disc_rec_error_title">Could not load recommendations</string>
+    <string name="disc_rec_empty_title">No recommendations yet</string>
+    <string name="disc_rec_empty_subtitle">Listen to a few albums from your library to generate personalized recommendations.</string>
+    <string name="disc_rec_section_header">Based on your taste</string>
+    <string name="disc_rec_cover_cd">Cover art for %1$s</string>
+    <string name="disc_rec_in_library">In library</string>
+    <string name="disc_rec_search_slskd">Search on slskd</string>
+
+    <!-- Soulseek / slskd Search Tab -->
+    <string name="disc_slskd_search_hint">Artist or album on Soulseek</string>
+    <string name="disc_slskd_clear_search_cd">Clear search</string>
+    <string name="disc_slskd_search_action">Search</string>
+    <string name="disc_slskd_filter_flac_only">FLAC only</string>
+    <string name="disc_slskd_filter_lossless">Lossless</string>
+    <string name="disc_slskd_filter_mp3_320_plus">MP3 320+</string>
+    <string name="disc_slskd_filter_any">Any</string>
+    <string name="disc_slskd_searching">Searching albums on Soulseek...</string>
+    <string name="disc_slskd_idle_title">Search Soulseek</string>
+    <string name="disc_slskd_idle_subtitle">Search by artist or album to find FLAC releases and send them straight to slskd.</string>
+    <string name="disc_slskd_empty_results">No albums found for \"%1$s\". Try another term or adjust the quality filter.</string>
+
+    <!-- Soulseek / slskd Components -->
+    <string name="disc_slskd_unconfigured_title">Connect slskd instance</string>
+    <string name="disc_slskd_unconfigured_subtitle">Enter your slskd server address and API key in Settings to search albums on Soulseek and send downloads directly to your library.</string>
+    <string name="disc_slskd_configure_action">Configure slskd</string>
+    <string name="disc_slskd_track_count_one">1 track</string>
+    <string name="disc_slskd_track_count_many">%1$d tracks</string>
+    <string name="disc_slskd_free_slot">Free slot</string>
+    <string name="disc_slskd_queue_length">Queue: %1$d</string>
+    <string name="disc_slskd_enqueued">Queued</string>
+    <string name="disc_slskd_download">Download</string>
+
+    <!-- Transfers Bottom Sheet -->
+    <string name="disc_transfers_title">Transfers</string>
+    <string name="disc_transfers_summary_active">%1$d in progress · %2$d total</string>
+    <string name="disc_transfers_summary_total_one">1 recorded item</string>
+    <string name="disc_transfers_summary_total_many">%1$d recorded items</string>
+    <string name="disc_transfers_syncing_library">Syncing library...</string>
+    <string name="disc_transfers_sync_navidrome">Sync Navidrome</string>
+    <string name="disc_transfers_empty">No active transfers on slskd.</string>
+    <string name="disc_transfer_state_completed">Completed</string>
+    <string name="disc_transfer_state_failed">Failed</string>
+    <string name="disc_transfer_state_downloading">Downloading</string>
+    <string name="disc_transfer_state_queued">Queued</string>
+</resources>

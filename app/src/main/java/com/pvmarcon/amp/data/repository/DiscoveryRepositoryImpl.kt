@@ -196,7 +196,7 @@ class DiscoveryRepositoryImpl internal constructor(
                     albumTitle = album.title.trim(),
                     coverArtUrl = album.bestCoverUrl,
                     source = SOURCE_DEEZER,
-                    reason = "Semelhante a $seedArtist",
+                    reason = "Similar to $seedArtist",
                     year = album.releaseYear,
                     localAlbumIndex = localAlbumIndex,
                     seenRecommendations = seenRecommendations,
@@ -248,7 +248,7 @@ class DiscoveryRepositoryImpl internal constructor(
                     albumTitle = album.title.trim(),
                     coverArtUrl = album.bestCoverUrl,
                     source = SOURCE_LASTFM,
-                    reason = "Via Last.fm · semelhante a $seedArtist",
+                    reason = "Via Last.fm · similar to $seedArtist",
                     year = album.releaseYear,
                     localAlbumIndex = localAlbumIndex,
                     seenRecommendations = seenRecommendations,
@@ -383,7 +383,7 @@ class DiscoveryRepositoryImpl internal constructor(
             albumTitle = "Cross",
             coverArtUrl = null,
             source = SOURCE_DEMO,
-            reason = "Semelhante a Daft Punk na sua biblioteca",
+            reason = "Similar to Daft Punk in your library",
             year = 2007,
             inLibrary = false,
             localAlbumId = null
@@ -394,7 +394,7 @@ class DiscoveryRepositoryImpl internal constructor(
             albumTitle = "Moon Safari",
             coverArtUrl = null,
             source = SOURCE_DEMO,
-            reason = "Semelhante a Daft Punk na sua biblioteca",
+            reason = "Similar to Daft Punk in your library",
             year = 1998,
             inLibrary = false,
             localAlbumId = null
@@ -405,7 +405,7 @@ class DiscoveryRepositoryImpl internal constructor(
             albumTitle = "Con Todo El Mundo",
             coverArtUrl = null,
             source = SOURCE_DEMO,
-            reason = "Descoberta instrumental groove & psicodélica",
+            reason = "Instrumental groove & psychedelic discovery",
             year = 2018,
             inLibrary = false,
             localAlbumId = null
@@ -416,7 +416,7 @@ class DiscoveryRepositoryImpl internal constructor(
             albumTitle = "Crush",
             coverArtUrl = null,
             source = SOURCE_DEMO,
-            reason = "Eletrônica orgânica recomendada para você",
+            reason = "Organic electronic recommended for you",
             year = 2019,
             inLibrary = false,
             localAlbumId = null
@@ -427,7 +427,7 @@ class DiscoveryRepositoryImpl internal constructor(
             albumTitle = "Modal Soul",
             coverArtUrl = null,
             source = SOURCE_DEMO,
-            reason = "Jazz-hop clássico fora da sua coleção",
+            reason = "Classic jazz-hop outside your collection",
             year = 2005,
             inLibrary = false,
             localAlbumId = null
@@ -438,7 +438,7 @@ class DiscoveryRepositoryImpl internal constructor(
             albumTitle = "Day/Night",
             coverArtUrl = null,
             source = SOURCE_DEMO,
-            reason = "Nu-disco e funk com a mesma energia",
+            reason = "Nu-disco and funk with the same energy",
             year = 2021,
             inLibrary = true,
             localAlbumId = "demo-album-parcels"

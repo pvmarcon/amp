@@ -32,7 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
@@ -55,6 +58,7 @@ fun SettingsScreen(
     contentBottomPadding: Dp = 0.dp,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
+    val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
     val serverConfig by viewModel.serverConfig.collectAsStateWithLifecycle()
     val activeEndpointInfo by viewModel.activeEndpointInfo.collectAsStateWithLifecycle()
     val streamQuality by viewModel.streamQuality.collectAsStateWithLifecycle()
@@ -68,6 +72,7 @@ fun SettingsScreen(
     val storageMessage by viewModel.storageMessage.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val dynamicColors = LocalDynamicAlbumColors.current
+    val context = LocalContext.current
 
     var localUrlInput by rememberSaveable(serverConfig?.localBaseUrl) {
         mutableStateOf(serverConfig?.localBaseUrl.orEmpty())
@@ -118,6 +123,19 @@ fun SettingsScreen(
                 onSyncLibrary = viewModel::syncLibrary,
                 onDisconnect = { viewModel.disconnect(onDisconnected) },
                 accentColor = dynamicColors.accent
+            )
+        }
+
+        item(key = "settings_language", contentType = "section_card") {
+            SettingsLanguageSection(
+                selectedLanguage = appLanguage,
+                accentColor = dynamicColors.accent,
+                onSelectLanguage = { selected ->
+                    if (selected != appLanguage) {
+                        viewModel.setAppLanguage(selected)
+                        context.findActivity()?.recreate()
+                    }
+                }
             )
         }
 
@@ -188,12 +206,12 @@ internal fun SettingsTopBar(onBack: () -> Unit) {
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Voltar",
+                contentDescription = stringResource(R.string.ps_settings_back_cd),
                 tint = AmpColors.TextPrimary
             )
         }
         Text(
-            text = "Ajustes",
+            text = stringResource(R.string.ps_settings_title),
             style = AmpTextStyles.Title1,
             color = AmpColors.TextPrimary
         )
@@ -328,7 +346,7 @@ internal fun SettingsRadioOptionRow(
         if (isSelected) {
             Icon(
                 imageVector = Icons.Rounded.Check,
-                contentDescription = "Selecionado",
+                contentDescription = stringResource(R.string.ps_selected_cd),
                 tint = accentColor,
                 modifier = Modifier.size(20.dp)
             )

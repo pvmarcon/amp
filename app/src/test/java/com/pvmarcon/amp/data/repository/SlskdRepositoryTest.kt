@@ -98,7 +98,7 @@ class SlskdRepositoryTest {
     }
 
     @Test
-    fun `testConnection returns PT-BR error on HTTP 401`() = runTest {
+    fun `testConnection returns error on HTTP 401`() = runTest {
         server.enqueue(MockResponse().setResponseCode(401))
 
         val repo = createRepository()

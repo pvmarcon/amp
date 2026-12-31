@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.PlaybackState
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -121,7 +123,7 @@ internal fun QueueModeContent(
         if (currentSong != null) {
             item(key = "queue_now_header", contentType = "section_header") {
                 Text(
-                    text = "Tocando agora",
+                    text = stringResource(R.string.ps_queue_now_playing),
                     style = AmpTextStyles.Headline,
                     color = AmpColors.TextSecondary,
                     modifier = Modifier.padding(vertical = AmpSpacing.Xxs)
@@ -164,7 +166,11 @@ internal fun QueueModeContent(
                     }
                     Icon(
                         imageVector = if (playbackState.isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.Pause,
-                        contentDescription = if (playbackState.isPlaying) "Tocando agora" else "Pausada",
+                        contentDescription = if (playbackState.isPlaying) {
+                            stringResource(R.string.ps_queue_now_playing)
+                        } else {
+                            stringResource(R.string.ps_queue_paused_cd)
+                        },
                         tint = dynamicColors.accent,
                         modifier = Modifier.size(20.dp)
                     )
@@ -175,7 +181,7 @@ internal fun QueueModeContent(
         item(key = "queue_next_header", contentType = "section_header") {
             Spacer(modifier = Modifier.height(AmpSpacing.Sm))
             Text(
-                text = "A seguir",
+                text = stringResource(R.string.ps_queue_up_next),
                 style = AmpTextStyles.Headline,
                 color = AmpColors.TextSecondary,
                 modifier = Modifier.padding(vertical = AmpSpacing.Xxs)
@@ -185,7 +191,7 @@ internal fun QueueModeContent(
         if (upcomingKeyed.isEmpty()) {
             item(key = "queue_empty", contentType = "empty_state") {
                 Text(
-                    text = "Nenhuma faixa na fila a seguir",
+                    text = stringResource(R.string.ps_queue_empty),
                     style = AmpTextStyles.Subhead,
                     color = AmpColors.TextSecondary,
                     modifier = Modifier.padding(vertical = AmpSpacing.Md)
@@ -202,6 +208,12 @@ internal fun QueueModeContent(
                 val canMoveUp = actualIndex > currentIndex + 1
                 val canMoveDown = actualIndex < queue.lastIndex
                 val isBeingDragged = draggedItemKey == itemKey
+
+                val moveUpLabel = stringResource(R.string.ps_queue_move_up_cd, song.title)
+                val moveDownLabel = stringResource(R.string.ps_queue_move_down_cd, song.title)
+                val removeTrackLabel = stringResource(R.string.ps_queue_remove_track_cd, song.title)
+                val playTrackLabel = stringResource(R.string.ps_queue_play_track_cd, song.title)
+                val dragReorderLabel = stringResource(R.string.ps_queue_drag_reorder_cd, song.title)
 
                 val dismissState = rememberSwipeToDismissBoxState(
                     confirmValueChange = { targetValue ->
@@ -250,7 +262,7 @@ internal fun QueueModeContent(
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Text(
-                                        text = "Remover",
+                                        text = stringResource(R.string.ps_queue_remove),
                                         style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
                                         color = AmpColors.TextPrimary
                                     )
@@ -268,18 +280,18 @@ internal fun QueueModeContent(
                             .semantics {
                                 val actions = mutableListOf<CustomAccessibilityAction>()
                                 if (canMoveUp) {
-                                    actions += CustomAccessibilityAction("Mover ${song.title} para cima") {
+                                    actions += CustomAccessibilityAction(moveUpLabel) {
                                         onReorder(actualIndex, actualIndex - 1)
                                         true
                                     }
                                 }
                                 if (canMoveDown) {
-                                    actions += CustomAccessibilityAction("Mover ${song.title} para baixo") {
+                                    actions += CustomAccessibilityAction(moveDownLabel) {
                                         onReorder(actualIndex, actualIndex + 1)
                                         true
                                     }
                                 }
-                                actions += CustomAccessibilityAction("Remover ${song.title} da fila") {
+                                actions += CustomAccessibilityAction(removeTrackLabel) {
                                     onRemove(actualIndex)
                                     true
                                 }
@@ -287,7 +299,7 @@ internal fun QueueModeContent(
                             }
                             .clickable(
                                 role = Role.Button,
-                                onClickLabel = "Tocar ${song.title}",
+                                onClickLabel = playTrackLabel,
                                 onClick = { onPlayIndex(actualIndex) }
                             )
                             .padding(vertical = AmpSpacing.Xxs)
@@ -340,7 +352,7 @@ internal fun QueueModeContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.DragHandle,
-                                contentDescription = "Arrastar ${song.title} para reordenar",
+                                contentDescription = dragReorderLabel,
                                 tint = if (isBeingDragged) dynamicColors.accent else AmpColors.TextTertiary,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -383,7 +395,7 @@ internal fun QueueModeContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Remover ${song.title} da fila",
+                                contentDescription = removeTrackLabel,
                                 tint = AmpColors.TextSecondary,
                                 modifier = Modifier.size(20.dp)
                             )

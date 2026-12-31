@@ -32,11 +32,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.StorageStats
 import com.pvmarcon.amp.domain.model.StreamQualitySettings
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -58,13 +60,13 @@ private val CacheLimitOptions: List<CacheLimitOption> = listOf(
     CacheLimitOption(limitMb = 2048, label = "2 GB")
 )
 
-private fun formatBytesPtBr(bytes: Long): String {
+private fun formatBytes(bytes: Long): String {
     val safe = bytes.coerceAtLeast(0L)
-    val ptBr = Locale("pt", "BR")
+    val locale = Locale.getDefault()
     return when {
-        safe >= 1_073_741_824L -> String.format(ptBr, "%.1f GB", safe / 1_073_741_824.0)
-        safe >= 1_048_576L -> String.format(ptBr, "%.1f MB", safe / 1_048_576.0)
-        safe >= 1024L -> String.format(ptBr, "%.0f KB", safe / 1024.0)
+        safe >= 1_073_741_824L -> String.format(locale, "%.1f GB", safe / 1_073_741_824.0)
+        safe >= 1_048_576L -> String.format(locale, "%.1f MB", safe / 1_048_576.0)
+        safe >= 1024L -> String.format(locale, "%.0f KB", safe / 1024.0)
         else -> "$safe B"
     }
 }
@@ -82,11 +84,11 @@ internal fun SettingsOfflineStorageSection(
     onClearStreamCache: () -> Unit,
     onRequestClearDownloads: () -> Unit
 ) {
-    SettingsSectionCard(title = "Armazenamento e offline") {
+    SettingsSectionCard(title = stringResource(R.string.ps_settings_storage_title)) {
         val downloadedCountLabel = if (storageStats.downloadedCount == 1) {
-            "1 faixa baixada"
+            stringResource(R.string.ps_settings_storage_downloaded_one)
         } else {
-            "${storageStats.downloadedCount} faixas baixadas"
+            stringResource(R.string.ps_settings_storage_downloaded_many, storageStats.downloadedCount)
         }
 
         Column(
@@ -99,13 +101,16 @@ internal fun SettingsOfflineStorageSection(
             verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xxs)
         ) {
             Text(
-                text = "$downloadedCountLabel · ${formatBytesPtBr(storageStats.downloadedBytes)}",
+                text = "$downloadedCountLabel · ${formatBytes(storageStats.downloadedBytes)}",
                 style = AmpTextStyles.Subhead.tabular().copy(fontWeight = FontWeight.SemiBold),
                 color = AmpColors.TextPrimary,
                 modifier = Modifier.testTag("settings_downloaded_stats")
             )
             Text(
-                text = "Cache de streaming · ${formatBytesPtBr(storageStats.streamCacheBytes)}",
+                text = stringResource(
+                    R.string.ps_settings_storage_stream_cache,
+                    formatBytes(storageStats.streamCacheBytes)
+                ),
                 style = AmpTextStyles.Footnote.tabular(),
                 color = AmpColors.TextSecondary,
                 modifier = Modifier.testTag("settings_cache_stats")
@@ -113,8 +118,8 @@ internal fun SettingsOfflineStorageSection(
         }
 
         SettingsSwitchRow(
-            title = "Modo somente offline",
-            subtitle = "Reproduz apenas faixas já baixadas no dispositivo.",
+            title = stringResource(R.string.ps_settings_storage_offline_only_title),
+            subtitle = stringResource(R.string.ps_settings_storage_offline_only_subtitle),
             checked = streamQuality.offlineOnlyMode,
             onCheckedChange = onOfflineOnlyChange,
             accentColor = accentColor,
@@ -122,8 +127,8 @@ internal fun SettingsOfflineStorageSection(
         )
 
         SettingsSwitchRow(
-            title = "Baixar apenas no Wi-Fi",
-            subtitle = "Evita consumo de dados móveis ao baixar músicas.",
+            title = stringResource(R.string.ps_settings_storage_download_wifi_title),
+            subtitle = stringResource(R.string.ps_settings_storage_download_wifi_subtitle),
             checked = streamQuality.downloadWifiOnly,
             onCheckedChange = onDownloadWifiOnlyChange,
             accentColor = accentColor,
@@ -165,7 +170,7 @@ internal fun SettingsOfflineStorageSection(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-            Text(text = "Limpar cache", style = AmpTextStyles.Headline)
+            Text(text = stringResource(R.string.ps_settings_storage_clear_cache), style = AmpTextStyles.Headline)
         }
 
         OutlinedButton(
@@ -187,7 +192,7 @@ internal fun SettingsOfflineStorageSection(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(AmpSpacing.Xs))
-            Text(text = "Remover downloads", style = AmpTextStyles.Headline)
+            Text(text = stringResource(R.string.ps_settings_storage_remove_downloads), style = AmpTextStyles.Headline)
         }
     }
 }
@@ -201,7 +206,7 @@ private fun CacheLimitSelectorGroup(
 
     Column(verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)) {
         Text(
-            text = "Limite de cache",
+            text = stringResource(R.string.ps_settings_storage_cache_limit),
             style = AmpTextStyles.Headline,
             color = AmpColors.TextPrimary
         )
@@ -256,13 +261,13 @@ internal fun ClearDownloadsConfirmDialog(
         textContentColor = AmpColors.TextSecondary,
         title = {
             Text(
-                text = "Remover downloads",
+                text = stringResource(R.string.ps_settings_storage_remove_downloads),
                 style = AmpTextStyles.Headline
             )
         },
         text = {
             Text(
-                text = "Todas as faixas baixadas serão excluídas deste dispositivo. Você poderá baixá-las novamente quando quiser.",
+                text = stringResource(R.string.ps_settings_storage_remove_downloads_message),
                 style = AmpTextStyles.Subhead
             )
         },
@@ -274,7 +279,7 @@ internal fun ClearDownloadsConfirmDialog(
                     .testTag("settings_confirm_clear_downloads")
             ) {
                 Text(
-                    text = "Excluir",
+                    text = stringResource(R.string.ps_settings_action_delete),
                     style = AmpTextStyles.Headline,
                     color = AmpColors.Error
                 )
@@ -288,7 +293,7 @@ internal fun ClearDownloadsConfirmDialog(
                     .testTag("settings_cancel_clear_downloads")
             ) {
                 Text(
-                    text = "Cancelar",
+                    text = stringResource(R.string.ps_settings_action_cancel),
                     style = AmpTextStyles.Subhead,
                     color = AmpColors.TextSecondary
                 )
