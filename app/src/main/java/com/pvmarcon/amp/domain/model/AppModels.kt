@@ -1,5 +1,15 @@
 package com.pvmarcon.amp.domain.model
 
+enum class AppLanguage(val tag: String) {
+    ENGLISH("en"),
+    PORTUGUESE_BR("pt-BR");
+
+    companion object {
+        fun fromTag(tag: String?): AppLanguage =
+            entries.firstOrNull { it.tag.equals(tag, ignoreCase = true) } ?: ENGLISH
+    }
+}
+
 enum class AuthMode {
     SUBSONIC_TOKEN,
     API_KEY

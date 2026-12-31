@@ -12,6 +12,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.data.local.prefs.PlaybackSessionStore
 import com.pvmarcon.amp.data.local.prefs.PlaybackSessionWindow
 import com.pvmarcon.amp.data.network.NetworkMonitor
@@ -23,6 +24,7 @@ import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.PlaybackSourceResolver
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.domain.repository.TasteRepository
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -250,11 +252,13 @@ class AmpPlayerController @Inject constructor(
             if (isDemoPlayback) return
             autoPlayState = autoPlayState.onManualPauseOrStop()
             realProgressJob?.cancel()
+            val errorMsg = AppLocaleHelper.localizedContext(context)
+                .getString(R.string.player_error_playback_failed)
             _playbackState.update {
                 it.copy(
                     isPlaying = false,
                     isBuffering = false,
-                    errorMessage = "Não foi possível reproduzir esta faixa."
+                    errorMessage = errorMsg
                 )
             }
         }
@@ -628,11 +632,13 @@ class AmpPlayerController @Inject constructor(
 
             if (resolvedUri == null) {
                 autoPlayState = autoPlayState.onManualPauseOrStop()
+                val errorMsg = AppLocaleHelper.localizedContext(context)
+                    .getString(R.string.player_error_audio_unavailable)
                 _playbackState.update {
                     it.copy(
                         isPlaying = false,
                         isBuffering = false,
-                        errorMessage = "Não foi possível obter o áudio desta faixa."
+                        errorMessage = errorMsg
                     )
                 }
                 return@launch
@@ -709,11 +715,13 @@ class AmpPlayerController @Inject constructor(
         val controller = getOrConnectController()
         if (controller == null) {
             autoPlayState = autoPlayState.onManualPauseOrStop()
+            val errorMsg = AppLocaleHelper.localizedContext(context)
+                .getString(R.string.player_error_service_unavailable)
             _playbackState.update {
                 it.copy(
                     isPlaying = false,
                     isBuffering = false,
-                    errorMessage = "Serviço de reprodução indisponível."
+                    errorMessage = errorMsg
                 )
             }
             return

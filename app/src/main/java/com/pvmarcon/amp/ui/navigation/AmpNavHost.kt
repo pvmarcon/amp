@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,6 +43,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.UpdateState
 import com.pvmarcon.amp.ui.AmpAppViewModel
 import com.pvmarcon.amp.ui.components.AmpNavDestination
@@ -470,6 +472,7 @@ fun AmpAppRoot(
     }
 
     if (showUpdateSheet) {
+        val installPermissionToast = stringResource(R.string.update_install_permission_toast)
         UpdateBottomSheet(
             updateState = updateState,
             onDismiss = {
@@ -486,7 +489,7 @@ fun AmpAppRoot(
                 if (!launched) {
                     Toast.makeText(
                         context,
-                        "Permita instalar apps desta fonte e toque em Instalar atualização novamente.",
+                        installPermissionToast,
                         Toast.LENGTH_LONG
                     ).show()
                 }

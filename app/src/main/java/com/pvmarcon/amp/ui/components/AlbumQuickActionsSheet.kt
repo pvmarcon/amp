@@ -27,10 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -110,31 +112,31 @@ fun AlbumQuickActionsSheet(
 
             AlbumQuickActionRow(
                 icon = Icons.Rounded.PlayArrow,
-                label = "Tocar",
+                label = stringResource(R.string.action_play_track),
                 onClick = onPlay,
                 testTag = "album_quick_action_play"
             )
             AlbumQuickActionRow(
                 icon = Icons.Rounded.Shuffle,
-                label = "Aleatório",
+                label = stringResource(R.string.action_shuffle),
                 onClick = onShuffle,
                 testTag = "album_quick_action_shuffle"
             )
             AlbumQuickActionRow(
                 icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                label = "Adicionar à fila",
+                label = stringResource(R.string.action_add_to_queue),
                 onClick = onAddToQueue,
                 testTag = "album_quick_action_add_queue"
             )
             AlbumQuickActionRow(
                 icon = Icons.Rounded.Download,
-                label = "Baixar álbum",
+                label = stringResource(R.string.album_action_download),
                 onClick = onDownload,
                 testTag = "album_quick_action_download"
             )
             AlbumQuickActionRow(
                 icon = Icons.Rounded.Album,
-                label = "Abrir álbum",
+                label = stringResource(R.string.album_action_open),
                 onClick = onOpenAlbum,
                 testTag = "album_quick_action_open_album"
             )

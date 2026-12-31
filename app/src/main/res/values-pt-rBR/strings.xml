@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Amp</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_search">Buscar</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="action_play">Reproduzir</string>
+    <string name="action_pause">Pausar</string>
+    <string name="action_next">Próxima</string>
+    <string name="action_previous">Anterior</string>
+    <string name="action_retry">Tentar novamente</string>
+    <string name="error_generic">Ocorreu um erro inesperado</string>
+    <string name="settings_language_title">Idioma</string>
+    <string name="settings_language_subtitle">Escolha o idioma de exibição do app</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_pt_br">Português (Brasil)</string>
+
+    <!-- Navigation -->
+    <string name="nav_discover">Descobrir</string>
+    <string name="nav_tab_search">Busca</string>
+
+    <!-- Common Actions & Accessibility -->
+    <string name="action_play_track">Tocar</string>
+    <string name="action_shuffle">Aleatório</string>
+    <string name="action_play_next">Tocar a seguir</string>
+    <string name="action_add_to_queue">Adicionar à fila</string>
+    <string name="action_more_for_item_cd">Mais ações para %1$s</string>
+    <string name="action_add_favorite_cd">Adicionar aos favoritos</string>
+    <string name="action_remove_favorite_cd">Remover dos favoritos</string>
+    <string name="artwork_cover_cd">Capa de %1$s</string>
+
+    <!-- Mini-Player -->
+    <string name="mini_player_open_fullscreen">Abrir reprodutor em tela cheia</string>
+    <string name="mini_player_playing_cd">Tocando %1$s, de %2$s</string>
+    <string name="mini_player_next_cd">Próxima faixa</string>
+
+    <!-- Track Row & Album Card -->
+    <string name="track_row_play_cd">Tocar %1$s</string>
+    <string name="track_status_playing_cd">Tocando agora</string>
+    <string name="track_status_paused_cd">Pausada</string>
+    <string name="track_available_offline_cd">Disponível offline</string>
+    <string name="album_card_open_cd">Abrir álbum %1$s</string>
+    <string name="album_action_download">Baixar álbum</string>
+    <string name="album_action_open">Abrir álbum</string>
+
+    <!-- In-App Updates -->
+    <string name="update_available_title">Nova versão disponível</string>
+    <string name="update_banner_available_subtitle">%1$s · Toque para ver</string>
+    <string name="update_downloading_title">Baixando atualização</string>
+    <string name="update_banner_downloading_subtitle">%1$s · %2$d%%</string>
+    <string name="update_ready_title">Atualização pronta</string>
+    <string name="update_banner_ready_subtitle">%1$s · Toque para instalar</string>
+    <string name="update_banner_open_cd">Abrir detalhes da atualização</string>
+    <string name="update_default_release_notes">Melhorias gerais de desempenho, reprodução e estabilidade.</string>
+    <string name="update_action_update">Atualizar</string>
+    <string name="update_downloading_progress">Baixando atualização…</string>
+    <string name="update_action_install">Instalar atualização</string>
+    <string name="update_action_later">Mais tarde</string>
+    <string name="update_install_permission_toast">Permita instalar apps desta fonte e toque em Instalar atualização novamente.</string>
+
+    <!-- Connect / Onboarding -->
+    <string name="connect_language_toggle_cd">Alternar idioma</string>
+    <string name="connect_title">Conectar servidor</string>
+    <string name="connect_subtitle">Acesse sua biblioteca Navidrome ou OpenSubsonic com áudio sem perdas e letras sincronizadas.</string>
+    <string name="connect_server_url_label">Endereço do servidor</string>
+    <string name="connect_server_url_placeholder">https://musica.exemplo.com</string>
+    <string name="connect_username_label">Usuário</string>
+    <string name="connect_username_placeholder">seu.usuario</string>
+    <string name="connect_password_label">Senha</string>
+    <string name="connect_password_placeholder">Digite sua senha</string>
+    <string name="connect_api_key_label">Chave de API</string>
+    <string name="connect_api_key_placeholder">Cole sua chave de API</string>
+    <string name="connect_hide_password_cd">Ocultar senha</string>
+    <string name="connect_show_password_cd">Mostrar senha</string>
+    <string name="connect_hide_api_key_cd">Ocultar chave de API</string>
+    <string name="connect_show_api_key_cd">Mostrar chave de API</string>
+    <string name="connect_local_url_label">URL local (Wi-Fi, opcional)</string>
+    <string name="connect_auto_switch_title">Trocar automaticamente no Wi-Fi</string>
+    <string name="connect_auto_switch_subtitle">Usa a URL local automaticamente na sua rede Wi-Fi.</string>
+    <string name="connect_action_connect">Conectar</string>
+    <string name="connect_divider_or">ou</string>
+    <string name="connect_action_demo">Explorar modo demo</string>
+    <string name="connect_demo_description">Experimente o player, o tema dinâmico e as letras sincronizadas sem configurar um servidor.</string>
+    <string name="connect_error_url_required">Informe o endereço do servidor para continuar.</string>
+    <string name="connect_error_url_scheme">O endereço precisa começar com https:// ou http://.</string>
+    <string name="connect_error_local_url_scheme">A URL local precisa começar com https:// ou http://.</string>
+    <string name="connect_error_username_required">Informe seu usuário para autenticar no servidor.</string>
+    <string name="connect_error_api_key_required">Informe sua chave de API para continuar.</string>
+    <string name="connect_error_password_required">Informe sua senha para continuar.</string>
+    <string name="connect_error_failed">Não foi possível conectar ao servidor. Verifique o endereço e sua conexão e tente novamente.</string>
+
+    <!-- Share Card -->
+    <string name="share_sheet_title">Compartilhar música</string>
+    <string name="share_action_share">Compartilhar</string>
+    <string name="share_action_instagram_stories">Instagram Stories</string>
+    <string name="share_include_link_title">Incluir link do Navidrome</string>
+    <string name="share_include_link_subtitle">Gera um link para quem receber ouvir a música</string>
+    <string name="share_format_stories">Stories (9:16)</string>
+    <string name="share_format_square">Quadrado (1:1)</string>
+    <string name="share_link_unavailable">Link indisponível no servidor. Compartilhando apenas a imagem.</string>
+    <string name="share_link_copied_stories">Link copiado para colar nos Stories</string>
+    <string name="share_error_open_menu">Não foi possível abrir o menu de compartilhamento.</string>
+    <string name="share_error_render_card">Não foi possível gerar a imagem do card. Tente novamente.</string>
+    <string name="share_fallback_untitled">Sem título</string>
+    <string name="share_fallback_unknown_artist">Artista desconhecido</string>
+    <string name="share_untitled_song">Música</string>
+    <string name="share_caption_with_artist">Ouvindo \"%1$s\" — %2$s no amp</string>
+    <string name="share_caption_without_artist">Ouvindo \"%1$s\" no amp</string>
+    <string name="share_listening_on_amp">Ouvindo no amp</string>
+    <string name="share_clipboard_link_label">Link da música</string>
+    <string name="share_preview_cover_cd">Prévia da capa de %1$s</string>
+    <string name="share_generating_card">Gerando card…</string>
+
+    <!-- Player & Media Service -->
+    <string name="player_error_playback_failed">Não foi possível reproduzir esta faixa.</string>
+    <string name="player_error_audio_unavailable">Não foi possível obter o áudio desta faixa.</string>
+    <string name="player_error_service_unavailable">Serviço de reprodução indisponível.</string>
+    <string name="media_folder_albums">Álbuns</string>
+    <string name="media_folder_playlists">Playlists</string>
+    <string name="media_folder_favorites">Favoritos</string>
+</resources>

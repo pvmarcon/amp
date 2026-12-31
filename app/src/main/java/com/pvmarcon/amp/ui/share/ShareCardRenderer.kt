@@ -19,6 +19,8 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.pvmarcon.amp.R
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import com.pvmarcon.amp.ui.theme.DynamicAlbumPalette
 import com.pvmarcon.amp.ui.theme.DynamicAlbumThemeExtractor
 import kotlinx.coroutines.CancellationException
@@ -63,13 +65,18 @@ object ShareCardRenderer {
         format: ShareCardFormat
     ): Result<File> {
         return try {
+            val localized = AppLocaleHelper.localizedContext(context)
+            val fallbackTitle = localized.getString(R.string.share_fallback_untitled)
+            val fallbackArtist = localized.getString(R.string.share_fallback_unknown_artist)
             val loadedArtwork = loadArtworkBitmap(context, data)
             val cardBitmap = withContext(Dispatchers.Default) {
                 renderCardBitmap(
                     data = data,
                     palette = palette,
                     format = format,
-                    artwork = loadedArtwork?.bitmap
+                    artwork = loadedArtwork?.bitmap,
+                    fallbackTitle = fallbackTitle,
+                    fallbackArtist = fallbackArtist
                 )
             }
 
@@ -132,7 +139,9 @@ object ShareCardRenderer {
         data: ShareCardData,
         palette: DynamicAlbumPalette,
         format: ShareCardFormat,
-        artwork: Bitmap?
+        artwork: Bitmap?,
+        fallbackTitle: String,
+        fallbackArtist: String
     ): Bitmap {
         val width = format.widthPx.toFloat()
         val height = format.heightPx.toFloat()
@@ -151,7 +160,7 @@ object ShareCardRenderer {
         val artworkToTextGap = if (isStories) 52f else 34f
 
         val typography = createMetadataTypography(isStories)
-        val metadata = prepareMetadata(data)
+        val metadata = prepareMetadata(data, fallbackTitle, fallbackArtist)
         val metadataHeight = measureMetadataHeight(metadata, typography)
         val cardHeight = cardPadding + artworkSize + artworkToTextGap + metadataHeight + cardPadding
         val cardTop = (height - cardHeight) / 2f
@@ -403,9 +412,13 @@ object ShareCardRenderer {
         )
     }
 
-    private fun prepareMetadata(data: ShareCardData): PreparedMetadata {
-        val cleanTitle = data.title.trim().ifEmpty { "Sem título" }
-        val cleanArtist = data.artist.trim().ifEmpty { "Artista desconhecido" }
+    private fun prepareMetadata(
+        data: ShareCardData,
+        fallbackTitle: String,
+        fallbackArtist: String
+    ): PreparedMetadata {
+        val cleanTitle = data.title.trim().ifEmpty { fallbackTitle }
+        val cleanArtist = data.artist.trim().ifEmpty { fallbackArtist }
         val cleanAlbum = data.album.trim().takeIf {
             it.isNotEmpty() && !it.equals(cleanTitle, ignoreCase = true)
         }

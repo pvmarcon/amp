@@ -1,6 +1,7 @@
 package com.pvmarcon.amp
 
 import android.app.Application
+import android.content.Context
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil3.ImageLoader
@@ -9,6 +10,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import dagger.hilt.android.HiltAndroidApp
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
@@ -16,6 +18,10 @@ import javax.inject.Inject
 
 @HiltAndroidApp
 class AmpApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLocaleHelper.wrapContext(base))
+    }
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory

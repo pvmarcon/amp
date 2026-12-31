@@ -34,12 +34,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -108,6 +110,14 @@ fun FloatingMiniPlayer(
         )
     }
 
+    val openFullscreenLabel = stringResource(R.string.mini_player_open_fullscreen)
+    val coverArtCd = stringResource(R.string.artwork_cover_cd, song.album)
+    val playingCd = stringResource(R.string.mini_player_playing_cd, song.title, song.artist)
+    val playPauseCd = stringResource(
+        if (isPlaying) R.string.action_pause else R.string.action_play_track
+    )
+    val nextTrackCd = stringResource(R.string.mini_player_next_cd)
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -142,7 +152,7 @@ fun FloatingMiniPlayer(
             .then(swipeModifier)
             .clickable(
                 role = Role.Button,
-                onClickLabel = "Abrir reprodutor em tela cheia",
+                onClickLabel = openFullscreenLabel,
                 onClick = onExpand
             )
             .testTag("mini_player_container")
@@ -158,7 +168,7 @@ fun FloatingMiniPlayer(
             ArtworkImage(
                 coverArtId = song.coverArtId,
                 coverArtUrl = coverArtUrl,
-                contentDescription = "Capa de ${song.album}",
+                contentDescription = coverArtCd,
                 cornerRadius = artworkRadius,
                 modifier = Modifier.size(44.dp)
             )
@@ -167,7 +177,7 @@ fun FloatingMiniPlayer(
                 modifier = Modifier
                     .weight(1f)
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "Tocando ${song.title}, de ${song.artist}"
+                        contentDescription = playingCd
                     },
                 verticalArrangement = Arrangement.Center
             ) {
@@ -197,7 +207,7 @@ fun FloatingMiniPlayer(
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pausar" else "Tocar",
+                        contentDescription = playPauseCd,
                         tint = AmpColors.TextPrimary,
                         modifier = Modifier.size(28.dp)
                     )
@@ -210,7 +220,7 @@ fun FloatingMiniPlayer(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Próxima faixa",
+                        contentDescription = nextTrackCd,
                         tint = AmpColors.TextPrimary,
                         modifier = Modifier.size(26.dp)
                     )

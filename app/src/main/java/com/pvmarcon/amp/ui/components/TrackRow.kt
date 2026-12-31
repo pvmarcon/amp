@@ -38,12 +38,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.AudioQualityInfo
 import com.pvmarcon.amp.domain.model.DownloadStatus
 import com.pvmarcon.amp.domain.model.Song
@@ -197,35 +199,37 @@ fun TrackRow(
                 contentAlignment = alignment
             ) {
                 if (isStartToEnd) {
+                    val playNextLabel = stringResource(R.string.action_play_next)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                            contentDescription = "Tocar a seguir",
+                            contentDescription = playNextLabel,
                             tint = accentColor,
                             modifier = Modifier.size(22.dp)
                         )
                         Text(
-                            text = "Tocar a seguir",
+                            text = playNextLabel,
                             style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
                             color = AmpColors.TextPrimary
                         )
                     }
                 } else if (isEndToStart) {
+                    val addToQueueLabel = stringResource(R.string.action_add_to_queue)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
                     ) {
                         Text(
-                            text = "Adicionar à fila",
+                            text = addToQueueLabel,
                             style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
                             color = AmpColors.TextPrimary
                         )
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                            contentDescription = "Adicionar à fila",
+                            contentDescription = addToQueueLabel,
                             tint = AmpColors.TextPrimary,
                             modifier = Modifier.size(22.dp)
                         )
@@ -279,6 +283,11 @@ private fun TrackRowContent(
     val titleColor = if (isCurrentTrack) accentColor else AmpColors.TextPrimary
     val haptic = LocalHapticFeedback.current
     val effectiveLongClick = onLongClick
+    val playSongLabel = stringResource(R.string.track_row_play_cd, song.title)
+    val moreActionsLabel = stringResource(R.string.action_more_for_item_cd, song.title)
+    val trackStatusCd = stringResource(
+        if (isPlaying) R.string.track_status_playing_cd else R.string.track_status_paused_cd
+    )
 
     Row(
         modifier = modifier
@@ -286,8 +295,8 @@ private fun TrackRowContent(
             .defaultMinSize(minHeight = AmpSpacing.TrackRowMinHeight)
             .combinedClickable(
                 role = Role.Button,
-                onClickLabel = "Tocar ${song.title}",
-                onLongClickLabel = effectiveLongClick?.let { "Mais ações para ${song.title}" },
+                onClickLabel = playSongLabel,
+                onLongClickLabel = effectiveLongClick?.let { moreActionsLabel },
                 onClick = onClick,
                 onLongClick = effectiveLongClick?.let { cb ->
                     {
@@ -328,7 +337,7 @@ private fun TrackRowContent(
                     ) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.Pause,
-                            contentDescription = if (isPlaying) "Tocando agora" else "Pausada",
+                            contentDescription = trackStatusCd,
                             tint = accentColor,
                             modifier = Modifier.size(22.dp)
                         )
@@ -343,7 +352,7 @@ private fun TrackRowContent(
                 if (isCurrentTrack) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.Pause,
-                        contentDescription = if (isPlaying) "Tocando agora" else "Pausada",
+                        contentDescription = trackStatusCd,
                         tint = accentColor,
                         modifier = Modifier.size(20.dp)
                     )
@@ -383,7 +392,7 @@ private fun TrackRowContent(
                     if (song.downloadStatus == DownloadStatus.DOWNLOADED) {
                         Icon(
                             imageVector = Icons.Rounded.DownloadDone,
-                            contentDescription = "Disponível offline",
+                            contentDescription = stringResource(R.string.track_available_offline_cd),
                             tint = AmpColors.TextSecondary,
                             modifier = Modifier.size(14.dp)
                         )
@@ -426,11 +435,13 @@ private fun TrackRowContent(
             ) {
                 Icon(
                     imageVector = if (song.isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = if (song.isStarred) {
-                        "Remover dos favoritos"
-                    } else {
-                        "Adicionar aos favoritos"
-                    },
+                    contentDescription = stringResource(
+                        if (song.isStarred) {
+                            R.string.action_remove_favorite_cd
+                        } else {
+                            R.string.action_add_favorite_cd
+                        }
+                    ),
                     tint = if (song.isStarred) accentColor else AmpColors.TextSecondary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -446,7 +457,7 @@ private fun TrackRowContent(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = "Mais ações para ${song.title}",
+                    contentDescription = moreActionsLabel,
                     tint = AmpColors.TextSecondary,
                     modifier = Modifier.size(20.dp)
                 )

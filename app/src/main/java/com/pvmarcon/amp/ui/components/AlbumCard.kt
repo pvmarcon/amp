@@ -15,12 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -64,13 +66,17 @@ fun AlbumCard(
         album.artist
     }
 
+    val openAlbumLabel = stringResource(R.string.album_card_open_cd, album.title)
+    val moreActionsLabel = stringResource(R.string.action_more_for_item_cd, album.title)
+    val coverArtCd = stringResource(R.string.artwork_cover_cd, album.title)
+
     Column(
         modifier = containerModifier
             .semantics(mergeDescendants = true) {}
             .combinedClickable(
                 role = Role.Button,
-                onClickLabel = "Abrir álbum ${album.title}",
-                onLongClickLabel = onLongClick?.let { "Mais ações para ${album.title}" },
+                onClickLabel = openAlbumLabel,
+                onLongClickLabel = onLongClick?.let { moreActionsLabel },
                 onClick = onClick,
                 onLongClick = onLongClick?.let { cb ->
                     {
@@ -85,7 +91,7 @@ fun AlbumCard(
         ArtworkImage(
             coverArtId = album.coverArtId,
             coverArtUrl = coverArtUrl,
-            contentDescription = "Capa de ${album.title}",
+            contentDescription = coverArtCd,
             cornerRadius = AmpRadii.Medium,
             modifier = artworkModifier
         )

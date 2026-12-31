@@ -28,6 +28,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.pvmarcon.amp.MainActivity
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.AudioEnhancementMode
 import com.pvmarcon.amp.domain.model.Playlist
@@ -35,6 +36,7 @@ import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.PlaybackSourceResolver
 import com.pvmarcon.amp.domain.repository.ServerRepository
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,9 +90,10 @@ class AmpMediaService : MediaLibraryService() {
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?
         ): ListenableFuture<LibraryResult<MediaItem>> {
+            val localized = AppLocaleHelper.localizedContext(this@AmpMediaService)
             val rootItem = buildFolderItem(
                 mediaId = ROOT_ID,
-                title = "Amp",
+                title = localized.getString(R.string.app_name),
                 mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
             )
             return Futures.immediateFuture(LibraryResult.ofItem(rootItem, params))
@@ -105,12 +108,31 @@ class AmpMediaService : MediaLibraryService() {
             params: LibraryParams?
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = futureFromSuspend {
             val items: List<MediaItem>? = when {
-                parentId == ROOT_ID -> listOf(
-                    buildFolderItem(HOME_ID, "Início", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-                    buildFolderItem(ALBUMS_ID, "Álbuns", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
-                    buildFolderItem(PLAYLISTS_ID, "Playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
-                    buildFolderItem(FAVORITES_ID, "Favoritos", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                )
+                parentId == ROOT_ID -> {
+                    val localized = AppLocaleHelper.localizedContext(this@AmpMediaService)
+                    listOf(
+                        buildFolderItem(
+                            HOME_ID,
+                            localized.getString(R.string.nav_home),
+                            MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
+                        ),
+                        buildFolderItem(
+                            ALBUMS_ID,
+                            localized.getString(R.string.media_folder_albums),
+                            MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS
+                        ),
+                        buildFolderItem(
+                            PLAYLISTS_ID,
+                            localized.getString(R.string.media_folder_playlists),
+                            MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS
+                        ),
+                        buildFolderItem(
+                            FAVORITES_ID,
+                            localized.getString(R.string.media_folder_favorites),
+                            MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
+                        )
+                    )
+                }
 
                 parentId == HOME_ID -> {
                     val homeFeed = runCatching { libraryRepository.observeHomeFeed().first() }.getOrNull()
@@ -160,12 +182,33 @@ class AmpMediaService : MediaLibraryService() {
             browser: MediaSession.ControllerInfo,
             mediaId: String
         ): ListenableFuture<LibraryResult<MediaItem>> = futureFromSuspend {
+            val localized = AppLocaleHelper.localizedContext(this@AmpMediaService)
             val item: MediaItem? = when {
-                mediaId == ROOT_ID -> buildFolderItem(ROOT_ID, "Amp", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                mediaId == HOME_ID -> buildFolderItem(HOME_ID, "Início", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                mediaId == ALBUMS_ID -> buildFolderItem(ALBUMS_ID, "Álbuns", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
-                mediaId == PLAYLISTS_ID -> buildFolderItem(PLAYLISTS_ID, "Playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
-                mediaId == FAVORITES_ID -> buildFolderItem(FAVORITES_ID, "Favoritos", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                mediaId == ROOT_ID -> buildFolderItem(
+                    ROOT_ID,
+                    localized.getString(R.string.app_name),
+                    MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
+                )
+                mediaId == HOME_ID -> buildFolderItem(
+                    HOME_ID,
+                    localized.getString(R.string.nav_home),
+                    MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
+                )
+                mediaId == ALBUMS_ID -> buildFolderItem(
+                    ALBUMS_ID,
+                    localized.getString(R.string.media_folder_albums),
+                    MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS
+                )
+                mediaId == PLAYLISTS_ID -> buildFolderItem(
+                    PLAYLISTS_ID,
+                    localized.getString(R.string.media_folder_playlists),
+                    MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS
+                )
+                mediaId == FAVORITES_ID -> buildFolderItem(
+                    FAVORITES_ID,
+                    localized.getString(R.string.media_folder_favorites),
+                    MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
+                )
                 mediaId.startsWith(ALBUM_PREFIX) -> {
                     val albumId = mediaId.removePrefix(ALBUM_PREFIX)
                     runCatching { libraryRepository.getAlbumDetail(albumId).getOrNull() }

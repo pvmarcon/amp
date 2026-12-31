@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pvmarcon.amp.domain.model.AppLanguage
 import com.pvmarcon.amp.domain.model.AudioEnhancementMode
 import com.pvmarcon.amp.domain.model.AuthMode
 import com.pvmarcon.amp.domain.model.ReplayGainMode
@@ -48,6 +49,7 @@ class UserPreferencesStore @Inject constructor(
         val CROSSFADE_SECONDS = intPreferencesKey("crossfade_seconds")
 
         val DISMISSED_UPDATE_TAG = stringPreferencesKey("dismissed_update_tag")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
     }
 
     val serverConfig: Flow<ServerConfig?> = context.ampUserPrefsDataStore.data.map { prefs ->
@@ -114,6 +116,10 @@ class UserPreferencesStore @Inject constructor(
         prefs[Keys.DISMISSED_UPDATE_TAG]
     }
 
+    val appLanguage: Flow<AppLanguage> = context.ampUserPrefsDataStore.data.map { prefs ->
+        AppLanguage.fromTag(prefs[Keys.APP_LANGUAGE])
+    }
+
     suspend fun saveServerConfig(config: ServerConfig) {
         context.ampUserPrefsDataStore.edit { prefs ->
             prefs[Keys.BASE_URL] = config.baseUrl
@@ -172,6 +178,12 @@ class UserPreferencesStore @Inject constructor(
             } else {
                 prefs[Keys.DISMISSED_UPDATE_TAG] = tagName
             }
+        }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        context.ampUserPrefsDataStore.edit { prefs ->
+            prefs[Keys.APP_LANGUAGE] = language.tag
         }
     }
 }

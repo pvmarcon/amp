@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -53,7 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.ui.components.ArtworkImage
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
@@ -96,6 +99,23 @@ fun ShareCardBottomSheet(
 
     val isRendering = activeShareTarget != null
 
+    fun buildLocalizedShareCaption(shareUrl: String?): String {
+        val localized = AppLocaleHelper.localizedContext(context)
+        val cleanTitle = data.title.trim().ifEmpty { localized.getString(R.string.share_untitled_song) }
+        val cleanArtist = data.artist.trim()
+        val baseCaption = if (cleanArtist.isNotEmpty()) {
+            localized.getString(R.string.share_caption_with_artist, cleanTitle, cleanArtist)
+        } else {
+            localized.getString(R.string.share_caption_without_artist, cleanTitle)
+        }
+        val cleanUrl = shareUrl?.trim().orEmpty()
+        return if (cleanUrl.isNotEmpty()) {
+            "$baseCaption\n$cleanUrl"
+        } else {
+            baseCaption
+        }
+    }
+
     fun triggerShare(target: ShareActionTarget) {
         if (isRendering) return
         activeShareTarget = target
@@ -104,6 +124,7 @@ fun ShareCardBottomSheet(
 
         scope.launch {
             try {
+                val localized = AppLocaleHelper.localizedContext(context)
                 var resolvedShareUrl: String? = null
                 var linkFailed = false
 
@@ -120,7 +141,7 @@ fun ShareCardBottomSheet(
                         } else {
                             linkFailed = true
                             includeShareLink = false
-                            statusMessage = "Link indisponível no servidor. Compartilhando apenas a imagem."
+                            statusMessage = localized.getString(R.string.share_link_unavailable)
                         }
                     }
                 }
@@ -134,7 +155,7 @@ fun ShareCardBottomSheet(
 
                 renderResult.fold(
                     onSuccess = { file ->
-                        val caption = buildShareCaption(data, shareUrl = resolvedShareUrl)
+                        val caption = buildLocalizedShareCaption(shareUrl = resolvedShareUrl)
                         val launched = when (target) {
                             ShareActionTarget.GENERIC -> {
                                 if (linkFailed) {
@@ -149,7 +170,7 @@ fun ShareCardBottomSheet(
 
                             ShareActionTarget.INSTAGRAM_STORIES -> {
                                 if (resolvedShareUrl != null) {
-                                    statusMessage = "Link copiado para colar nos Stories"
+                                    statusMessage = localized.getString(R.string.share_link_copied_stories)
                                     delay(450)
                                 } else if (linkFailed) {
                                     delay(500)
@@ -178,11 +199,11 @@ fun ShareCardBottomSheet(
                         if (launched) {
                             onDismiss()
                         } else {
-                            errorMessage = "Não foi possível abrir o menu de compartilhamento."
+                            errorMessage = localized.getString(R.string.share_error_open_menu)
                         }
                     },
                     onFailure = {
-                        errorMessage = "Não foi possível gerar a imagem do card. Tente novamente."
+                        errorMessage = localized.getString(R.string.share_error_render_card)
                     }
                 )
             } finally {
@@ -212,7 +233,7 @@ fun ShareCardBottomSheet(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Compartilhar música",
+                text = stringResource(R.string.share_sheet_title),
                 style = AmpTextStyles.Headline,
                 color = AmpColors.TextPrimary,
                 modifier = Modifier
@@ -276,7 +297,7 @@ fun ShareCardBottomSheet(
 
             // Primary action: generic Android Sharesheet
             ShareActionButton(
-                label = "Compartilhar",
+                label = stringResource(R.string.share_action_share),
                 icon = Icons.Rounded.Share,
                 containerColor = palette.accent,
                 contentColor = palette.onAccent,
@@ -291,7 +312,7 @@ fun ShareCardBottomSheet(
             if (instagramInstalled) {
                 Spacer(modifier = Modifier.height(AmpSpacing.Xs))
                 ShareActionButton(
-                    label = "Instagram Stories",
+                    label = stringResource(R.string.share_action_instagram_stories),
                     icon = Icons.Rounded.AutoStories,
                     containerColor = AmpColors.Surface2,
                     contentColor = AmpColors.TextPrimary,
@@ -336,14 +357,14 @@ private fun ShareLinkOptInRow(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
-                text = "Incluir link do Navidrome",
+                text = stringResource(R.string.share_include_link_title),
                 style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.Medium),
                 color = AmpColors.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "Gera um link para quem receber ouvir a música",
+                text = stringResource(R.string.share_include_link_subtitle),
                 style = AmpTextStyles.Caption1,
                 color = AmpColors.TextSecondary,
                 maxLines = 2,
@@ -391,6 +412,10 @@ private fun ShareFormatToggle(
             val bgColor = if (isSelected) accentColor.copy(alpha = 0.22f) else Color.Transparent
             val borderColor = if (isSelected) accentColor.copy(alpha = 0.55f) else Color.Transparent
             val textColor = if (isSelected) AmpColors.TextPrimary else AmpColors.TextSecondary
+            val formatLabel = when (format) {
+                ShareCardFormat.STORIES_9_16 -> stringResource(R.string.share_format_stories)
+                ShareCardFormat.SQUARE_1_1 -> stringResource(R.string.share_format_square)
+            }
 
             Box(
                 modifier = Modifier
@@ -411,7 +436,7 @@ private fun ShareFormatToggle(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = format.label,
+                    text = formatLabel,
                     style = AmpTextStyles.Footnote.copy(
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                     ),
@@ -434,8 +459,10 @@ private fun ShareCardPreview(
     val previewHeight = if (isStories) 288.dp else 224.dp
     val outerCorner = 16.dp
     val innerCardCorner = 12.dp
-    val cleanTitle = data.title.trim().ifEmpty { "Sem título" }
-    val cleanArtist = data.artist.trim().ifEmpty { "Artista desconhecido" }
+    val fallbackTitle = stringResource(R.string.share_fallback_untitled)
+    val fallbackArtist = stringResource(R.string.share_fallback_unknown_artist)
+    val cleanTitle = data.title.trim().ifEmpty { fallbackTitle }
+    val cleanArtist = data.artist.trim().ifEmpty { fallbackArtist }
     val cleanAlbum = data.album.trim().takeIf {
         it.isNotEmpty() && !it.equals(cleanTitle, ignoreCase = true)
     }
@@ -473,7 +500,7 @@ private fun ShareCardPreview(
             ArtworkImage(
                 coverArtId = data.coverArtId,
                 coverArtUrl = data.coverArtUrl,
-                contentDescription = "Prévia da capa de ${data.album}",
+                contentDescription = stringResource(R.string.share_preview_cover_cd, data.album),
                 cornerRadius = 8.dp,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -580,7 +607,7 @@ private fun ShareActionButton(
         }
         Spacer(modifier = Modifier.width(AmpSpacing.Xs))
         Text(
-            text = if (isLoading) "Gerando card…" else label,
+            text = if (isLoading) stringResource(R.string.share_generating_card) else label,
             style = AmpTextStyles.Headline,
             color = contentColor
         )

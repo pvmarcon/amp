@@ -39,6 +39,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
 import com.pvmarcon.amp.ui.theme.AmpSpacing
@@ -47,31 +50,31 @@ import com.pvmarcon.amp.ui.theme.LocalDynamicAlbumColors
 
 enum class AmpNavDestination(
     val id: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
     HOME(
         id = "home",
-        label = "Início",
+        labelRes = R.string.nav_home,
         selectedIcon = Icons.Rounded.Home,
         unselectedIcon = Icons.Outlined.Home
     ),
     DISCOVER(
         id = "discover",
-        label = "Descobrir",
+        labelRes = R.string.nav_discover,
         selectedIcon = Icons.Rounded.Explore,
         unselectedIcon = Icons.Outlined.Explore
     ),
     LIBRARY(
         id = "library",
-        label = "Biblioteca",
+        labelRes = R.string.nav_library,
         selectedIcon = Icons.Rounded.LibraryMusic,
         unselectedIcon = Icons.Outlined.LibraryMusic
     ),
     SEARCH(
         id = "search",
-        label = "Busca",
+        labelRes = R.string.nav_tab_search,
         selectedIcon = Icons.Rounded.Search,
         unselectedIcon = Icons.Outlined.Search
     )
@@ -151,7 +154,7 @@ fun FloatingBottomBar(
                         modifier = Modifier.size(24.dp)
                     )
                     Text(
-                        text = destination.label,
+                        text = stringResource(destination.labelRes),
                         style = AmpTextStyles.Caption1.copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                         ),

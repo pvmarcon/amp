@@ -46,8 +46,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +64,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pvmarcon.amp.R
+import com.pvmarcon.amp.domain.model.AppLanguage
 import com.pvmarcon.amp.domain.model.AuthMode
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -70,6 +78,8 @@ fun ConnectScreen(
     viewModel: ConnectViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     LaunchedEffect(uiState.isConnected) {
         if (uiState.isConnected) {
@@ -104,48 +114,67 @@ fun ConnectScreen(
             .testTag("connect_screen"),
         verticalArrangement = Arrangement.spacedBy(AmpSpacing.Lg)
     ) {
-        // Brand & editorial header
+        // Brand & editorial header with top-right language switcher
         Column(verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(AmpRadii.SmallShape)
-                        .background(AmpColors.DefaultAccentFill),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(AmpRadii.SmallShape)
+                            .background(AmpColors.DefaultAccentFill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Text(
+                        text = "amp",
+                        style = AmpTextStyles.Title2,
+                        color = AmpColors.TextPrimary
                     )
                 }
-                Text(
-                    text = "amp",
-                    style = AmpTextStyles.Title2,
-                    color = AmpColors.TextPrimary
+
+                ConnectLanguageToggle(
+                    selectedLanguage = appLanguage,
+                    enabled = !uiState.isBusy,
+                    onToggle = {
+                        val nextLanguage = when (appLanguage) {
+                            AppLanguage.ENGLISH -> AppLanguage.PORTUGUESE_BR
+                            AppLanguage.PORTUGUESE_BR -> AppLanguage.ENGLISH
+                        }
+                        viewModel.setAppLanguage(nextLanguage)
+                        context.findActivity()?.recreate()
+                    }
                 )
             }
 
             Spacer(modifier = Modifier.height(AmpSpacing.Xs))
 
             Text(
-                text = "Conectar servidor",
+                text = stringResource(R.string.connect_title),
                 style = AmpTextStyles.LargeTitle,
                 color = AmpColors.TextPrimary
             )
             Text(
-                text = "Acesse sua biblioteca Navidrome ou OpenSubsonic com áudio sem perdas e letras sincronizadas.",
+                text = stringResource(R.string.connect_subtitle),
                 style = AmpTextStyles.Subhead,
                 color = AmpColors.TextSecondary
             )
         }
 
-        // Auth mode selector (Senha vs. Chave de API)
+        // Auth mode selector (Password vs. API key)
         AuthModeToggle(
             selectedMode = uiState.authMode,
             enabled = !uiState.isBusy,
@@ -155,10 +184,10 @@ fun ConnectScreen(
         // Form fields with visible labels above each input
         Column(verticalArrangement = Arrangement.spacedBy(AmpSpacing.Md)) {
             LabeledInput(
-                label = "Endereço do servidor",
+                label = stringResource(R.string.connect_server_url_label),
                 value = uiState.url,
                 onValueChange = viewModel::onUrlChange,
-                placeholder = "https://musica.exemplo.com",
+                placeholder = stringResource(R.string.connect_server_url_placeholder),
                 enabled = !uiState.isBusy,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,
@@ -170,10 +199,10 @@ fun ConnectScreen(
 
             if (uiState.authMode == AuthMode.SUBSONIC_TOKEN) {
                 LabeledInput(
-                    label = "Usuário",
+                    label = stringResource(R.string.connect_username_label),
                     value = uiState.username,
                     onValueChange = viewModel::onUsernameChange,
-                    placeholder = "seu.usuario",
+                    placeholder = stringResource(R.string.connect_username_placeholder),
                     enabled = !uiState.isBusy,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Text,
@@ -186,10 +215,18 @@ fun ConnectScreen(
 
             val isApiKey = uiState.authMode == AuthMode.API_KEY
             LabeledInput(
-                label = if (isApiKey) "Chave de API" else "Senha",
+                label = stringResource(
+                    if (isApiKey) R.string.connect_api_key_label else R.string.connect_password_label
+                ),
                 value = uiState.passwordOrApiKey,
                 onValueChange = viewModel::onPasswordChange,
-                placeholder = if (isApiKey) "Cole sua chave de API" else "Digite sua senha",
+                placeholder = stringResource(
+                    if (isApiKey) {
+                        R.string.connect_api_key_placeholder
+                    } else {
+                        R.string.connect_password_placeholder
+                    }
+                ),
                 enabled = !uiState.isBusy,
                 visualTransformation = if (uiState.isPasswordVisible) {
                     VisualTransformation.None
@@ -216,11 +253,21 @@ fun ConnectScreen(
                             } else {
                                 Icons.Rounded.Visibility
                             },
-                            contentDescription = if (uiState.isPasswordVisible) {
-                                if (isApiKey) "Ocultar chave de API" else "Ocultar senha"
-                            } else {
-                                if (isApiKey) "Mostrar chave de API" else "Mostrar senha"
-                            },
+                            contentDescription = stringResource(
+                                if (uiState.isPasswordVisible) {
+                                    if (isApiKey) {
+                                        R.string.connect_hide_api_key_cd
+                                    } else {
+                                        R.string.connect_hide_password_cd
+                                    }
+                                } else {
+                                    if (isApiKey) {
+                                        R.string.connect_show_api_key_cd
+                                    } else {
+                                        R.string.connect_show_password_cd
+                                    }
+                                }
+                            ),
                             tint = AmpColors.TextSecondary
                         )
                     }
@@ -230,7 +277,7 @@ fun ConnectScreen(
             )
 
             LabeledInput(
-                label = "URL local (Wi-Fi, opcional)",
+                label = stringResource(R.string.connect_local_url_label),
                 value = uiState.localUrl,
                 onValueChange = viewModel::onLocalUrlChange,
                 placeholder = "http://192.168.1.10:4533",
@@ -267,12 +314,12 @@ fun ConnectScreen(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Trocar automaticamente no Wi-Fi",
+                        text = stringResource(R.string.connect_auto_switch_title),
                         style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.Medium),
                         color = AmpColors.TextPrimary
                     )
                     Text(
-                        text = "Usa a URL local automaticamente na sua rede Wi-Fi.",
+                        text = stringResource(R.string.connect_auto_switch_subtitle),
                         style = AmpTextStyles.Footnote,
                         color = AmpColors.TextSecondary
                     )
@@ -348,7 +395,7 @@ fun ConnectScreen(
                 )
             } else {
                 Text(
-                    text = "Conectar",
+                    text = stringResource(R.string.connect_action_connect),
                     style = AmpTextStyles.Headline
                 )
             }
@@ -365,7 +412,7 @@ fun ConnectScreen(
                 color = AmpColors.Hairline
             )
             Text(
-                text = "ou",
+                text = stringResource(R.string.connect_divider_or),
                 style = AmpTextStyles.Footnote,
                 color = AmpColors.TextSecondary
             )
@@ -401,19 +448,86 @@ fun ConnectScreen(
                     )
                 } else {
                     Text(
-                        text = "Explorar Modo Demo",
+                        text = stringResource(R.string.connect_action_demo),
                         style = AmpTextStyles.Headline
                     )
                 }
             }
 
             Text(
-                text = "Experimente o player, o tema dinâmico e as letras sincronizadas sem configurar um servidor.",
+                text = stringResource(R.string.connect_demo_description),
                 style = AmpTextStyles.Footnote,
                 color = AmpColors.TextSecondary
             )
         }
     }
+}
+
+@Composable
+private fun ConnectLanguageToggle(
+    selectedLanguage: AppLanguage,
+    enabled: Boolean,
+    onToggle: () -> Unit
+) {
+    val toggleCd = stringResource(R.string.connect_language_toggle_cd)
+    val isEnglish = selectedLanguage == AppLanguage.ENGLISH
+
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = AmpSpacing.TouchTargetMin, minHeight = AmpSpacing.TouchTargetMin)
+            .semantics(mergeDescendants = true) {
+                contentDescription = toggleCd
+            }
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = toggleCd,
+                onClick = onToggle
+            )
+            .testTag("connect_language_toggle"),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(AmpRadii.PillShape)
+                .background(AmpColors.Surface1)
+                .border(1.dp, AmpColors.Hairline, AmpRadii.PillShape)
+                .padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            LanguagePillSegment(label = "EN", isSelected = isEnglish)
+            LanguagePillSegment(label = "PT", isSelected = !isEnglish)
+        }
+    }
+}
+
+@Composable
+private fun LanguagePillSegment(
+    label: String,
+    isSelected: Boolean
+) {
+    Box(
+        modifier = Modifier
+            .clip(AmpRadii.PillShape)
+            .background(if (isSelected) AmpColors.Surface2 else Color.Transparent)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = AmpTextStyles.Caption1.copy(
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+            ),
+            color = if (isSelected) AmpColors.TextPrimary else AmpColors.TextSecondary
+        )
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable
@@ -432,7 +546,7 @@ private fun AuthModeToggle(
         horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xxs)
     ) {
         AuthModeOption(
-            label = "Senha",
+            label = stringResource(R.string.connect_password_label),
             isSelected = selectedMode == AuthMode.SUBSONIC_TOKEN,
             enabled = enabled,
             onClick = { onSelectMode(AuthMode.SUBSONIC_TOKEN) },
@@ -441,7 +555,7 @@ private fun AuthModeToggle(
                 .testTag("connect_auth_password")
         )
         AuthModeOption(
-            label = "Chave de API",
+            label = stringResource(R.string.connect_api_key_label),
             isSelected = selectedMode == AuthMode.API_KEY,
             enabled = enabled,
             onClick = { onSelectMode(AuthMode.API_KEY) },

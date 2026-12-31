@@ -1,13 +1,19 @@
 package com.pvmarcon.amp.ui.screens.connect
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.R
+import com.pvmarcon.amp.data.local.prefs.UserPreferencesStore
+import com.pvmarcon.amp.domain.model.AppLanguage
 import com.pvmarcon.amp.domain.model.AuthMode
 import com.pvmarcon.amp.domain.model.ConnectionResult
 import com.pvmarcon.amp.domain.model.ServerConfig
 import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,12 +40,26 @@ data class ConnectUiState(
 
 @HiltViewModel
 class ConnectViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
+    private val userPreferencesStore: UserPreferencesStore,
     private val serverRepository: ServerRepository,
     private val libraryRepository: LibraryRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ConnectUiState())
     val uiState: StateFlow<ConnectUiState> = _uiState.asStateFlow()
+
+    private val _appLanguage = MutableStateFlow(AppLocaleHelper.loadSync(appContext))
+    val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
+
+    fun setAppLanguage(language: AppLanguage) {
+        if (_appLanguage.value == language) return
+        AppLocaleHelper.saveSync(appContext, language)
+        _appLanguage.value = language
+        viewModelScope.launch {
+            userPreferencesStore.setAppLanguage(language)
+        }
+    }
 
     fun onUrlChange(value: String) {
         _uiState.update { it.copy(url = value, errorMessage = null) }
@@ -73,6 +93,7 @@ class ConnectViewModel @Inject constructor(
         val current = _uiState.value
         if (current.isBusy) return
 
+        val localized = AppLocaleHelper.localizedContext(appContext)
         val trimmedUrl = current.url.trim()
         val trimmedLocalUrl = current.localUrl.trim().takeIf { it.isNotBlank() }
         val trimmedUser = current.username.trim()
@@ -80,21 +101,21 @@ class ConnectViewModel @Inject constructor(
 
         val validationError = when {
             trimmedUrl.isBlank() ->
-                "Informe o endereço do servidor para continuar."
+                localized.getString(R.string.connect_error_url_required)
             !trimmedUrl.startsWith("http://", ignoreCase = true) &&
                 !trimmedUrl.startsWith("https://", ignoreCase = true) ->
-                "O endereço precisa começar com https:// ou http://."
+                localized.getString(R.string.connect_error_url_scheme)
             trimmedLocalUrl != null &&
                 !trimmedLocalUrl.startsWith("http://", ignoreCase = true) &&
                 !trimmedLocalUrl.startsWith("https://", ignoreCase = true) ->
-                "A URL local precisa começar com https:// ou http://."
+                localized.getString(R.string.connect_error_local_url_scheme)
             current.authMode == AuthMode.SUBSONIC_TOKEN && trimmedUser.isBlank() ->
-                "Informe seu usuário para autenticar no servidor."
+                localized.getString(R.string.connect_error_username_required)
             secret.isBlank() ->
                 if (current.authMode == AuthMode.API_KEY) {
-                    "Informe sua chave de API para continuar."
+                    localized.getString(R.string.connect_error_api_key_required)
                 } else {
-                    "Informe sua senha para continuar."
+                    localized.getString(R.string.connect_error_password_required)
                 }
             else -> null
         }
@@ -123,12 +144,12 @@ class ConnectViewModel @Inject constructor(
                     _uiState.update { it.copy(isConnecting = false, isConnected = true) }
                 }
                 is ConnectionResult.Error -> {
+                    val fallbackError = AppLocaleHelper.localizedContext(appContext)
+                        .getString(R.string.connect_error_failed)
                     _uiState.update {
                         it.copy(
                             isConnecting = false,
-                            errorMessage = result.message.ifBlank {
-                                "Não foi possível conectar ao servidor. Verifique o endereço e sua conexão e tente novamente."
-                            }
+                            errorMessage = result.message.ifBlank { fallbackError }
                         )
                     }
                 }

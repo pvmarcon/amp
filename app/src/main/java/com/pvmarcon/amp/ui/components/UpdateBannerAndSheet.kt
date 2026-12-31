@@ -37,11 +37,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.AppRelease
 import com.pvmarcon.amp.domain.model.UpdateState
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -63,16 +65,21 @@ fun UpdateAvailableBanner(
 ) {
     val dynamicColors = LocalDynamicAlbumColors.current
     val bannerCopy: Pair<String, String>? = when (updateState) {
-        is UpdateState.Available -> "Nova versão disponível" to "${updateState.release.tagName} · Toque para ver"
+        is UpdateState.Available -> stringResource(R.string.update_available_title) to
+            stringResource(R.string.update_banner_available_subtitle, updateState.release.tagName)
         is UpdateState.Downloading -> {
             val pct = (updateState.progress.coerceIn(0f, 1f) * 100).toInt()
-            "Baixando atualização" to "${updateState.release.tagName} · $pct%"
+            stringResource(R.string.update_downloading_title) to
+                stringResource(R.string.update_banner_downloading_subtitle, updateState.release.tagName, pct)
         }
-        is UpdateState.ReadyToInstall -> "Atualização pronta" to "${updateState.release.tagName} · Toque para instalar"
+        is UpdateState.ReadyToInstall -> stringResource(R.string.update_ready_title) to
+            stringResource(R.string.update_banner_ready_subtitle, updateState.release.tagName)
         else -> null
     }
 
     if (bannerCopy == null) return
+
+    val openDetailsLabel = stringResource(R.string.update_banner_open_cd)
 
     Row(
         modifier = modifier
@@ -84,7 +91,7 @@ fun UpdateAvailableBanner(
             .semantics(mergeDescendants = true) {}
             .clickable(
                 role = Role.Button,
-                onClickLabel = "Abrir detalhes da atualização",
+                onClickLabel = openDetailsLabel,
                 onClick = onClick
             )
             .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Sm)
@@ -182,7 +189,7 @@ fun UpdateBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
             ) {
                 Text(
-                    text = "Nova versão disponível",
+                    text = stringResource(R.string.update_available_title),
                     style = AmpTextStyles.Title2,
                     color = AmpColors.TextPrimary,
                     modifier = Modifier.weight(1f)
@@ -204,9 +211,8 @@ fun UpdateBottomSheet(
             }
 
             if (release != null) {
-                val notes = release.releaseNotes.trim().ifBlank {
-                    "Melhorias gerais de desempenho, reprodução e estabilidade."
-                }
+                val defaultNotes = stringResource(R.string.update_default_release_notes)
+                val notes = release.releaseNotes.trim().ifBlank { defaultNotes }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -240,7 +246,7 @@ fun UpdateBottomSheet(
                             .testTag("update_sheet_confirm_button")
                     ) {
                         Text(
-                            text = "Atualizar",
+                            text = stringResource(R.string.update_action_update),
                             style = AmpTextStyles.Headline
                         )
                     }
@@ -256,7 +262,7 @@ fun UpdateBottomSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Baixando atualização…",
+                                text = stringResource(R.string.update_downloading_progress),
                                 style = AmpTextStyles.Subhead,
                                 color = AmpColors.TextPrimary
                             )
@@ -293,7 +299,7 @@ fun UpdateBottomSheet(
                             .testTag("update_sheet_confirm_button")
                     ) {
                         Text(
-                            text = "Instalar atualização",
+                            text = stringResource(R.string.update_action_install),
                             style = AmpTextStyles.Headline
                         )
                     }
@@ -319,7 +325,7 @@ fun UpdateBottomSheet(
                                 .testTag("update_sheet_confirm_button")
                         ) {
                             Text(
-                                text = "Tentar novamente",
+                                text = stringResource(R.string.action_retry),
                                 style = AmpTextStyles.Headline
                             )
                         }
@@ -339,7 +345,7 @@ fun UpdateBottomSheet(
                     .testTag("update_sheet_dismiss_button")
             ) {
                 Text(
-                    text = "Mais tarde",
+                    text = stringResource(R.string.update_action_later),
                     style = AmpTextStyles.Headline,
                     color = AmpColors.TextSecondary
                 )
