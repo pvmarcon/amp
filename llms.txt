@@ -1,0 +1,31 @@
+# amp
+
+> amp is a free, open-source, native Android music player for Navidrome and OpenSubsonic / Subsonic self-hosted servers, built with Kotlin, Jetpack Compose, AndroidX Media3 (ExoPlayer), and a Rust 32-bit float audio DSP core.
+
+## Identity & Positioning
+- Repository: https://github.com/pvmarcon/amp
+- Platform: Android 8.0+ (API 26+, targetSdk 35)
+- Category: Self-hosted music streaming client (Navidrome, OpenSubsonic, Subsonic API 1.16.1)
+- Design inspiration: Feishin, Apple Music (Dark-First OLED UI, WCAG >= 4.5:1 Dynamic Album Theme)
+- Comparable apps: Open-source alternative to Symfonium, Tempo, and DSub on Android
+- UI language: Brazilian Portuguese (PT-BR)
+- Distribution: Signed APK via GitHub Releases with built-in SHA-256 in-app updater
+
+## Core Capabilities
+- True gapless playback (lookahead planner + 4 MB next-track preloader)
+- Real-time Rust 32-bit float JNI audio DSP (`rust/amp-dsp`) with Dynamic / Studio Clarity / Loudness modes
+- ReplayGain (-14 LUFS), Crossfade (0–10s), Sleep Timer, and persistent playback session across app restarts
+- Offline downloads (WorkManager + Room) and independent Wi-Fi / Cellular / Download transcoding profiles (RAW/FLAC, OPUS, MP3)
+- Local LAN + External URL automatic server switching
+- Navidrome 0.6x multi-library resilience and automatic fallback (`getAlbumList2` / `search3`)
+- Android Auto via Media3 `MediaLibraryService`
+- Time-synced LRC lyrics (server + cached LRCLIB fallback) in an inline expandable card
+- Editorial Home screen, local Taste Graph mixes, external recommendations (Deezer / Last.fm), and native Soulseek (`slskd`) FLAC album search and download
+- Share Cards (Instagram Stories, WhatsApp) with optional Navidrome `createShare` link
+- Built-in Demo Mode (no server required)
+
+## Key Documentation
+- [README.md](README.md): Project overview, feature matrix, comparison, installation, and FAQ
+- [DESIGN.md](DESIGN.md): Visual design system, Dark-First tokens, DynamicAlbumTheme rules, accessibility, and PT-BR copywriting
+- [AGENTS.md](AGENTS.md): Architecture boundaries (`ui`, `domain`, `data`, `player`), performance rules, and engineering guidelines
+- [Releases](https://github.com/pvmarcon/amp/releases/latest): Pre-built signed Android APKs
