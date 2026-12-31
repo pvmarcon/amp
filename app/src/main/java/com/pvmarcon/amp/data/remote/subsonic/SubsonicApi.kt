@@ -127,6 +127,14 @@ interface SubsonicApi {
     ): SubsonicEnvelope
 
     @GET
+    suspend fun getRandomSongs(
+        @Url url: String,
+        @QueryMap auth: Map<String, String>,
+        @Query("size") size: Int = 500,
+        @Query("musicFolderId") musicFolderId: String? = null
+    ): SubsonicEnvelope
+
+    @GET
     suspend fun createPlaylist(
         @Url url: String,
         @QueryMap auth: Map<String, String>,

@@ -288,8 +288,8 @@ class LibraryRepositorySyncFallbackTest {
             diagnostic.message.contains("user_library", ignoreCase = true)
         )
         assertTrue(
-            "Expected diagnostic message to mention permissões de biblioteca",
-            diagnostic.message.contains("permissões de biblioteca", ignoreCase = true)
+            "Expected diagnostic message to mention library permissions",
+            diagnostic.message.contains("library permissions", ignoreCase = true)
         )
     }
 

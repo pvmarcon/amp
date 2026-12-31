@@ -120,19 +120,36 @@ class TasteMixGeneratorTest {
 
     @Test
     fun `rediscovery mix prioritizes songs with lowest playCount`() {
-        val songs = listOf(
+        val fillerForDaily = (1..20).map { i ->
+            song(
+                id = "daily_$i",
+                artist = "Popular Artist ${(i - 1) % 10}",
+                genre = "Pop",
+                playCount = 100L + i,
+                isStarred = true
+            )
+        }
+        val candidates = listOf(
             song(id = "heavy1", artist = "Artist A", genre = "Synthwave", playCount = 45),
             song(id = "heavy2", artist = "Artist B", genre = "Synthwave", playCount = 30),
             song(id = "zero1", artist = "Artist C", genre = "Synthwave", playCount = 0),
             song(id = "zero2", artist = "Artist D", genre = "Synthwave", playCount = 0),
             song(id = "low1", artist = "Artist E", genre = "Synthwave", playCount = 1)
         )
+        val songs = fillerForDaily + candidates
         val edges = listOf(
+            TasteEdge(
+                sourceId = TasteMixGenerator.USER_NODE_ID,
+                targetId = "pop",
+                relationType = TasteRelationType.GENRE_AFFINITY,
+                weight = 10.0,
+                updatedAtMs = baseNowMs
+            ),
             TasteEdge(
                 sourceId = TasteMixGenerator.USER_NODE_ID,
                 targetId = "synthwave",
                 relationType = TasteRelationType.GENRE_AFFINITY,
-                weight = 4.0,
+                weight = 1.0,
                 updatedAtMs = baseNowMs
             )
         )
@@ -140,6 +157,7 @@ class TasteMixGeneratorTest {
         val rediscovery = TasteMixGenerator.generateMixes(songs, edges, baseNowMs)
             .first { it.category == MixCategory.REDISCOVERY }
 
+        assertEquals("Forgotten Gems", rediscovery.title)
         val topTwoIds = rediscovery.songs.take(2).map { it.id }.toSet()
         assertEquals(setOf("zero1", "zero2"), topTwoIds)
         assertEquals("low1", rediscovery.songs[2].id)
@@ -147,13 +165,34 @@ class TasteMixGeneratorTest {
 
     @Test
     fun `artist focus mix centers on top affinity artist and includes connected tracks`() {
-        val songs = listOf(
-            song(id = "dp1", artist = "Daft Punk", genre = "Electronic"),
-            song(id = "dp2", artist = "Daft Punk", genre = "Electronic"),
-            song(id = "linked", artist = "Parcels", genre = "Funk"),
-            song(id = "same_genre", artist = "Justice", genre = "Electronic"),
-            song(id = "unrelated", artist = "Miles Davis", genre = "Jazz")
+        val daftSongs = (1..5).map { i ->
+            song(id = "dp$i", artist = "Daft Punk", genre = "Electronic", playCount = 10)
+        }
+        val connectedSongs = listOf(
+            song(id = "linked", artist = "Parcels", genre = "Funk", playCount = 10),
+            song(id = "same_genre_1", artist = "Justice", genre = "Electronic", playCount = 10),
+            song(id = "same_genre_2", artist = "Air", genre = "Electronic", playCount = 10),
+            song(id = "same_genre_3", artist = "Phoenix", genre = "Electronic", playCount = 10)
         )
+        val dailyFiller = (1..20).map { i ->
+            song(
+                id = "unrelated_rock_$i",
+                artist = "Rock Artist ${(i - 1) % 10}",
+                genre = "Rock",
+                playCount = 100L,
+                isStarred = true
+            )
+        }
+        val rediscoveryFiller = (1..20).map { i ->
+            song(
+                id = "unrelated_jazz_$i",
+                artist = "Jazz Artist ${(i - 1) % 10}",
+                genre = "Jazz",
+                playCount = 0L,
+                isStarred = false
+            )
+        }
+        val songs = daftSongs + connectedSongs + dailyFiller + rediscoveryFiller
         val edges = listOf(
             TasteEdge(
                 sourceId = TasteMixGenerator.USER_NODE_ID,
@@ -174,10 +213,113 @@ class TasteMixGeneratorTest {
         val focus = TasteMixGenerator.generateMixes(songs, edges, baseNowMs)
             .first { it.category == MixCategory.ARTIST_FOCUS }
 
-        assertEquals("Foco em Daft Punk", focus.title)
+        assertEquals("Focus on Daft Punk", focus.title)
+        assertEquals("Daft Punk", focus.focusArtistName)
         val ids = focus.songs.map { it.id }.toSet()
-        assertTrue(ids.containsAll(setOf("dp1", "dp2", "linked", "same_genre")))
-        assertTrue("Unrelated genre track without edge should not be included", "unrelated" !in ids)
+        assertTrue(ids.containsAll(setOf("dp1", "dp2", "linked", "same_genre_1")))
+        assertTrue(
+            "Unrelated genre tracks without edge should not be included",
+            ids.none { it.startsWith("unrelated_") }
+        )
+    }
+
+    @Test
+    fun `daily mix and rediscovery mix have zero track overlap on a 60-song multi-artist library`() {
+        val songs = (0 until 60).map { i ->
+            val artistIndex = i % 10
+            song(
+                id = "s_$i",
+                artist = "Artist $artistIndex",
+                genre = if (artistIndex % 2 == 0) "Electronic" else "Indie",
+                playCount = (i % 7).toLong(),
+                isStarred = i % 9 == 0
+            )
+        }
+        val edges = listOf(
+            TasteEdge(
+                sourceId = TasteMixGenerator.USER_NODE_ID,
+                targetId = "artist 0",
+                relationType = TasteRelationType.ARTIST_AFFINITY,
+                weight = 8.0,
+                updatedAtMs = baseNowMs
+            )
+        )
+
+        val mixes = TasteMixGenerator.generateMixes(songs, edges, baseNowMs)
+        val daily = mixes.first { it.category == MixCategory.DAILY_MIX }
+        val rediscovery = mixes.first { it.category == MixCategory.REDISCOVERY }
+
+        assertEquals("Daily Mix", daily.title)
+        assertEquals("Forgotten Gems", rediscovery.title)
+
+        val dailyIds = daily.songs.map { it.id }.toSet()
+        val rediscoveryIds = rediscovery.songs.map { it.id }.toSet()
+        assertTrue(
+            "Daily Mix and Rediscovery Mix must have zero overlapping tracks",
+            (dailyIds intersect rediscoveryIds).isEmpty()
+        )
+
+        val focus = mixes.firstOrNull { it.category == MixCategory.ARTIST_FOCUS }
+        if (focus != null) {
+            val usedIds = dailyIds + rediscoveryIds
+            val overlapCount = focus.songs.count { it.id in usedIds }
+            assertTrue(
+                "Artist Focus overlap ($overlapCount/${focus.songs.size}) must be < 50%",
+                overlapCount * 2 < focus.songs.size
+            )
+        }
+    }
+
+    @Test
+    fun `per-artist cap prevents a single artist from dominating daily mix`() {
+        val dominantArtistSongs = (1..15).map { i ->
+            song(
+                id = "dom_$i",
+                artist = "Daft Punk",
+                genre = "Electronic",
+                playCount = 50L + i,
+                isStarred = true
+            )
+        }
+        val otherArtistSongs = (1..15).map { i ->
+            song(
+                id = "other_$i",
+                artist = "Other Artist ${(i - 1) % 5}",
+                genre = "Electronic",
+                playCount = 5L
+            )
+        }
+        val edges = listOf(
+            TasteEdge(
+                sourceId = TasteMixGenerator.USER_NODE_ID,
+                targetId = "daft punk",
+                relationType = TasteRelationType.ARTIST_AFFINITY,
+                weight = 20.0,
+                updatedAtMs = baseNowMs
+            )
+        )
+
+        val daily = TasteMixGenerator.generateMixes(dominantArtistSongs + otherArtistSongs, edges, baseNowMs)
+            .first { it.category == MixCategory.DAILY_MIX }
+
+        val dominantCount = daily.songs.count { it.artist == "Daft Punk" }
+        assertTrue("Expected at most 3 tracks per artist in Daily Mix, got $dominantCount", dominantCount <= 3)
+    }
+
+    @Test
+    fun `small or single-artist library does not emit duplicate mixes`() {
+        val tinyLibrary = (1..2).map { i -> song(id = "t_$i", artist = "Artist $i") }
+        assertTrue(TasteMixGenerator.generateMixes(tinyLibrary, emptyList(), baseNowMs).isEmpty())
+
+        val smallLibrary = (1..5).map { i -> song(id = "s_$i", artist = "Artist ${i % 3}") }
+        val smallMixes = TasteMixGenerator.generateMixes(smallLibrary, emptyList(), baseNowMs)
+        assertEquals(1, smallMixes.size)
+        assertEquals(MixCategory.DAILY_MIX, smallMixes.first().category)
+
+        val singleArtistLibrary = (1..10).map { i -> song(id = "solo_$i", artist = "Solo Artist") }
+        val singleArtistMixes = TasteMixGenerator.generateMixes(singleArtistLibrary, emptyList(), baseNowMs)
+        assertEquals(1, singleArtistMixes.size)
+        assertEquals(MixCategory.DAILY_MIX, singleArtistMixes.first().category)
     }
 
     @Test
@@ -207,7 +349,8 @@ class TasteMixGeneratorTest {
         assertNotNull(morningPick)
         assertEquals(morningPick, eveningPick)
         assertEquals(morningPick, reversedInputPick)
-        assertTrue(morningPick!!.headlineLabel in setOf("Destaque do dia", "Redescubra hoje"))
+        assertTrue(morningPick!!.headlineLabel in setOf("Featured Today", "Rediscover Today"))
+        assertEquals(morningPick.headlineLabel == "Rediscover Today", morningPick.isRediscovery)
         assertTrue(morningPick.reason.isNotBlank())
     }
 

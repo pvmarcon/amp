@@ -21,19 +21,33 @@ enum class MixCategory {
     ARTIST_FOCUS
 }
 
+enum class FeaturedReasonKind {
+    ARTIST_AFFINITY,
+    GENRE_AFFINITY,
+    STARRED_ALBUM,
+    GENRE_HIGHLIGHT,
+    YEAR_CLASSIC,
+    LIBRARY_CLASSIC
+}
+
 data class GeneratedMix(
     val id: String,
     val title: String,
     val subtitle: String,
     val category: MixCategory,
     val coverArtId: String?,
-    val songs: List<Song>
+    val songs: List<Song>,
+    val featuredArtists: List<String> = emptyList(),
+    val focusArtistName: String? = null
 )
 
 data class FeaturedAlbumPick(
     val album: Album,
     val headlineLabel: String,
-    val reason: String
+    val reason: String,
+    val isRediscovery: Boolean = false,
+    val reasonKind: FeaturedReasonKind = FeaturedReasonKind.LIBRARY_CLASSIC,
+    val reasonArg: String? = null
 )
 
 data class ExternalRecommendation(

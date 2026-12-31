@@ -2,6 +2,7 @@ package com.pvmarcon.amp.domain.taste
 
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.FeaturedAlbumPick
+import com.pvmarcon.amp.domain.model.FeaturedReasonKind
 import com.pvmarcon.amp.domain.model.GeneratedMix
 import com.pvmarcon.amp.domain.model.MixCategory
 import com.pvmarcon.amp.domain.model.Song
@@ -25,6 +26,13 @@ object TasteMixGenerator {
     private const val MAX_REDISCOVERY_SONGS = 20
     private const val MAX_ARTIST_FOCUS_SONGS = 15
     private const val MAX_PRIMARY_ARTIST_FOCUS_SONGS = 9
+    private const val MIN_SONGS_FOR_DAILY_MIX = 3
+    private const val MIN_SONGS_FOR_MULTI_MIX = 6
+    private const val MIN_DISTINCT_ARTISTS_FOR_MULTI_MIX = 2
+    private const val MIN_REDISCOVERY_FRESH_SONGS = 5
+    private const val MIN_ARTIST_FOCUS_SONGS = 4
+    private const val MAX_SONGS_PER_ARTIST_IN_MIX = 3
+    private const val MIN_DISTINCT_ARTISTS_FOR_PER_ARTIST_CAP = 5
     private const val REDISCOVERY_SEED_SALT = 0x51A7_3C29L
     private const val FEATURED_ALBUM_SEED_SALT = 0x2F9B_4E1DL
 
@@ -47,23 +55,54 @@ object TasteMixGenerator {
     }
 
     /**
-     * Generates up to 3 non-empty personalized mixes from the local library and taste graph.
+     * Generates up to 3 non-empty personalized mixes from the local library and taste graph,
+     * deduplicating tracks across mixes and capping per-artist dominance.
      */
     fun generateMixes(
         songs: List<Song>,
         edges: List<TasteEdge>,
         nowMs: Long
     ): List<GeneratedMix> {
-        if (songs.isEmpty()) return emptyList()
+        if (songs.size < MIN_SONGS_FOR_DAILY_MIX) return emptyList()
 
         val index = TasteGraphIndex.from(edges, nowMs)
         val daySeed = nowMs / MS_PER_DAY
-
-        return buildList {
-            buildDailyMix(songs, index, daySeed)?.let(::add)
-            buildRediscoveryMix(songs, index, daySeed)?.let(::add)
-            buildArtistFocusMix(songs, index, daySeed)?.let(::add)
+        val distinctArtists = songs
+            .map { normalizeKey(it.artist) }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .size
+        val maxPerArtist = if (distinctArtists >= MIN_DISTINCT_ARTISTS_FOR_PER_ARTIST_CAP) {
+            MAX_SONGS_PER_ARTIST_IN_MIX
+        } else {
+            null
         }
+
+        val usedSongIds = mutableSetOf<String>()
+        val mixes = mutableListOf<GeneratedMix>()
+
+        val dailyMix = buildDailyMix(songs, index, daySeed, maxPerArtist)
+        if (dailyMix != null) {
+            mixes.add(dailyMix)
+            dailyMix.songs.forEach { usedSongIds.add(it.id) }
+        }
+
+        if (songs.size < MIN_SONGS_FOR_MULTI_MIX || distinctArtists < MIN_DISTINCT_ARTISTS_FOR_MULTI_MIX) {
+            return mixes
+        }
+
+        val rediscoveryMix = buildRediscoveryMix(songs, index, daySeed, usedSongIds, maxPerArtist)
+        if (rediscoveryMix != null) {
+            mixes.add(rediscoveryMix)
+            rediscoveryMix.songs.forEach { usedSongIds.add(it.id) }
+        }
+
+        val artistFocusMix = buildArtistFocusMix(songs, index, daySeed, usedSongIds, dailyMix)
+        if (artistFocusMix != null) {
+            mixes.add(artistFocusMix)
+        }
+
+        return mixes
     }
 
     /**
@@ -109,20 +148,24 @@ object TasteMixGenerator {
             scored[rng.nextInt(scored.size)]
         }
 
-        val headlineLabel = if (isRediscoveryDay) "Redescubra hoje" else "Destaque do dia"
-        val reason = buildFeaturedReason(chosen, isRediscoveryDay)
+        val headlineLabel = if (isRediscoveryDay) "Rediscover Today" else "Featured Today"
+        val featuredReason = buildFeaturedReason(chosen, isRediscoveryDay)
 
         return FeaturedAlbumPick(
             album = chosen.album,
             headlineLabel = headlineLabel,
-            reason = reason
+            reason = featuredReason.text,
+            isRediscovery = isRediscoveryDay,
+            reasonKind = featuredReason.kind,
+            reasonArg = featuredReason.arg
         )
     }
 
     private fun buildDailyMix(
         songs: List<Song>,
         index: TasteGraphIndex,
-        daySeed: Long
+        daySeed: Long,
+        maxPerArtist: Int?
     ): GeneratedMix? {
         val ranked = songs.map { song ->
             val artistScore = index.artistAffinity(song.artist, song.artistId) * 2.5
@@ -138,26 +181,33 @@ object TasteMixGenerator {
                 .thenBy { it.first.id }
         ).map { it.first }
 
-        val spaced = applyArtistDiversitySpacing(ranked, MAX_DAILY_MIX_SONGS)
+        val spaced = applyArtistDiversitySpacing(ranked, MAX_DAILY_MIX_SONGS, maxPerArtist)
         if (spaced.isEmpty()) return null
 
+        val featuredArtists = extractFeaturedArtists(spaced)
         return GeneratedMix(
             id = "mix_daily",
-            title = "Mix do Dia",
-            subtitle = buildArtistListSubtitle(spaced),
+            title = "Daily Mix",
+            subtitle = buildArtistListSubtitle(featuredArtists),
             category = MixCategory.DAILY_MIX,
             coverArtId = spaced.firstNotNullOfOrNull { it.coverArtId },
-            songs = spaced
+            songs = spaced,
+            featuredArtists = featuredArtists
         )
     }
 
     private fun buildRediscoveryMix(
         songs: List<Song>,
         index: TasteGraphIndex,
-        daySeed: Long
+        daySeed: Long,
+        usedSongIds: Set<String>,
+        maxPerArtist: Int?
     ): GeneratedMix? {
-        val nonSkipped = songs.filter { index.earlySkipPenalty(it.id) <= 0.5 }
-        val pool = if (nonSkipped.size >= 5) nonSkipped else songs
+        val freshSongs = songs.filterNot { it.id in usedSongIds }
+        if (freshSongs.size < MIN_REDISCOVERY_FRESH_SONGS) return null
+
+        val nonSkipped = freshSongs.filter { index.earlySkipPenalty(it.id) <= 0.5 }
+        val pool = if (nonSkipped.size >= MIN_REDISCOVERY_FRESH_SONGS) nonSkipped else freshSongs
 
         val rng = Random(daySeed xor REDISCOVERY_SEED_SALT)
         val shuffleKeys = pool.associate { it.id to rng.nextDouble() }
@@ -181,63 +231,125 @@ object TasteMixGenerator {
                 .thenBy { it.id }
         )
 
-        val topCandidates = ranked.take(MAX_REDISCOVERY_SONGS)
-        val spaced = applyArtistDiversitySpacing(topCandidates, MAX_REDISCOVERY_SONGS)
-        if (spaced.isEmpty()) return null
+        val freshDistinctArtists = pool
+            .map { normalizeKey(it.artist) }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .size
+        val effectiveCap = if (freshDistinctArtists >= MIN_DISTINCT_ARTISTS_FOR_PER_ARTIST_CAP) {
+            maxPerArtist
+        } else {
+            null
+        }
+        val spaced = applyArtistDiversitySpacing(ranked, MAX_REDISCOVERY_SONGS, effectiveCap)
+        if (spaced.size < MIN_REDISCOVERY_FRESH_SONGS) return null
 
         return GeneratedMix(
             id = "mix_rediscovery",
-            title = "Esquecidos na Biblioteca",
-            subtitle = "Faixas pouco ouvidas para redescobrir",
+            title = "Forgotten Gems",
+            subtitle = "Rarely played tracks to rediscover",
             category = MixCategory.REDISCOVERY,
             coverArtId = spaced.firstNotNullOfOrNull { it.coverArtId },
-            songs = spaced
+            songs = spaced,
+            featuredArtists = extractFeaturedArtists(spaced)
         )
     }
 
     private fun buildArtistFocusMix(
         songs: List<Song>,
         index: TasteGraphIndex,
-        daySeed: Long
+        daySeed: Long,
+        usedSongIds: Set<String>,
+        dailyMix: GeneratedMix?
     ): GeneratedMix? {
         val songsByArtistKey = songs.groupBy { normalizeKey(it.artist) }
             .filterKeys { it.isNotBlank() }
         if (songsByArtistKey.isEmpty()) return null
 
-        val topArtistEntry = songsByArtistKey.entries.maxWithOrNull(
-            compareBy<Map.Entry<String, List<Song>>> { (_, artistSongs) ->
-                val sample = artistSongs.first()
-                val graphAffinity = index.artistAffinity(sample.artist, sample.artistId)
-                if (graphAffinity > 0.0) {
-                    1_000.0 + graphAffinity
-                } else {
-                    val starred = artistSongs.count { it.isStarred } * 3.0
-                    val plays = artistSongs.sumOf { it.playCount.coerceAtLeast(0L) }.toDouble()
-                    starred + plays + artistSongs.size * 0.5
-                }
-            }.thenByDescending { it.value.size }
-                .thenBy { it.key }
-        ) ?: return null
+        val eligibleArtists = songsByArtistKey
+            .filterValues { it.size >= 2 }
+            .ifEmpty { songsByArtistKey }
 
-        val topArtistKey = topArtistEntry.key
-        val primaryPool = topArtistEntry.value
+        val scoredArtists = eligibleArtists.entries.map { (artistKey, artistSongs) ->
+            val sample = artistSongs.first()
+            val graphAffinity = index.artistAffinity(sample.artist, sample.artistId)
+            val score = if (graphAffinity > 0.0) {
+                1_000.0 + graphAffinity
+            } else {
+                val starred = artistSongs.count { it.isStarred } * 3.0
+                val plays = artistSongs.sumOf { it.playCount.coerceAtLeast(0L) }.toDouble()
+                starred + plays + artistSongs.size * 0.5
+            }
+            ScoredArtistEntry(artistKey = artistKey, songs = artistSongs, score = score)
+        }.sortedWith(
+            compareByDescending<ScoredArtistEntry> { it.score }
+                .thenByDescending { it.songs.size }
+                .thenBy { it.artistKey }
+        )
+
+        val candidates = if (dailyMix != null && scoredArtists.size >= 2) {
+            val top = scoredArtists.first()
+            val topCountInDaily = dailyMix.songs.count { normalizeKey(it.artist) == top.artistKey }
+            if (topCountInDaily >= MAX_SONGS_PER_ARTIST_IN_MIX) {
+                val alternative = scoredArtists.drop(1).firstOrNull { candidate ->
+                    candidate.songs.size >= 3 &&
+                        candidate.score >= top.score * 0.75 &&
+                        dailyMix.songs.count { normalizeKey(it.artist) == candidate.artistKey } < topCountInDaily
+                }
+                if (alternative != null) {
+                    listOf(alternative) + scoredArtists.filterNot { it.artistKey == alternative.artistKey }
+                } else {
+                    scoredArtists
+                }
+            } else {
+                scoredArtists
+            }
+        } else {
+            scoredArtists
+        }
+
+        for (candidate in candidates) {
+            val mix = buildArtistFocusForCandidate(
+                candidate = candidate,
+                allSongs = songs,
+                index = index,
+                daySeed = daySeed,
+                usedSongIds = usedSongIds
+            )
+            if (mix != null) return mix
+        }
+
+        return null
+    }
+
+    private fun buildArtistFocusForCandidate(
+        candidate: ScoredArtistEntry,
+        allSongs: List<Song>,
+        index: TasteGraphIndex,
+        daySeed: Long,
+        usedSongIds: Set<String>
+    ): GeneratedMix? {
+        val topArtistKey = candidate.artistKey
+        val primaryPool = candidate.songs
         val topArtistName = primaryPool.first().artist.trim()
 
         val primarySongIds = primaryPool.mapTo(mutableSetOf()) { it.id }
         val topGenres = primaryPool.mapNotNull { it.genre?.let(::normalizeKey)?.takeIf(String::isNotBlank) }.toSet()
 
         val rankedPrimary = primaryPool.sortedWith(
-            compareByDescending<Song> { song ->
-                (if (song.isStarred) 3.0 else 0.0) +
-                    index.coOccurrenceScore(song.id) * 1.2 +
-                    ln(song.playCount.coerceAtLeast(0L).toDouble() + 1.0) * 0.5 -
-                    index.earlySkipPenalty(song.id) * 4.0 +
-                    deterministicUnitValue(song.id, daySeed) * 0.1
-            }.thenBy { it.id }
+            compareBy<Song> { it.id in usedSongIds }
+                .thenByDescending { song ->
+                    (if (song.isStarred) 3.0 else 0.0) +
+                        index.coOccurrenceScore(song.id) * 1.2 +
+                        ln(song.playCount.coerceAtLeast(0L).toDouble() + 1.0) * 0.5 -
+                        index.earlySkipPenalty(song.id) * 4.0 +
+                        deterministicUnitValue(song.id, daySeed) * 0.1
+                }
+                .thenBy { it.id }
         )
 
-        val connectedPool = songs
-            .filter { normalizeKey(it.artist) != topArtistKey }
+        val connectedPool = allSongs
+            .filter { normalizeKey(it.artist) != topArtistKey && it.id !in usedSongIds }
             .mapNotNull { song ->
                 val edgeConnection = index.connectionWeightToAny(song.id, primarySongIds)
                 val sameGenre = song.genre?.let(::normalizeKey) in topGenres
@@ -268,34 +380,49 @@ object TasteMixGenerator {
             interleaveFocusSongs(chosenPrimary, chosenConnected)
         }
 
-        if (selected.isEmpty()) return null
+        if (selected.size < MIN_ARTIST_FOCUS_SONGS) return null
+        val overlapCount = selected.count { it.id in usedSongIds }
+        if (overlapCount * 2 >= selected.size) return null
 
         return GeneratedMix(
             id = "mix_artist_focus",
-            title = "Foco em $topArtistName",
-            subtitle = "$topArtistName e faixas conectadas ao seu estilo",
+            title = "Focus on $topArtistName",
+            subtitle = "$topArtistName and tracks connected to your taste",
             category = MixCategory.ARTIST_FOCUS,
             coverArtId = primaryPool.firstNotNullOfOrNull { it.coverArtId }
                 ?: selected.firstNotNullOfOrNull { it.coverArtId },
-            songs = selected
+            songs = selected,
+            featuredArtists = extractFeaturedArtists(selected),
+            focusArtistName = topArtistName
         )
     }
 
     /**
      * Reorders ranked tracks greedily so no two consecutive tracks share the same artist
-     * whenever another artist is available in the remaining pool.
+     * whenever another artist is available in the remaining pool, optionally enforcing a
+     * per-artist track cap.
      */
     internal fun applyArtistDiversitySpacing(
         rankedSongs: List<Song>,
-        maxSize: Int
+        maxSize: Int,
+        maxPerArtist: Int? = null
     ): List<Song> {
         if (rankedSongs.isEmpty() || maxSize <= 0) return emptyList()
 
         val remaining = rankedSongs.toMutableList()
         val result = ArrayList<Song>(rankedSongs.size.coerceAtMost(maxSize))
+        val artistCounts = mutableMapOf<String, Int>()
         var lastArtistKey: String? = null
 
         while (result.size < maxSize && remaining.isNotEmpty()) {
+            if (maxPerArtist != null) {
+                remaining.removeAll { song ->
+                    val key = normalizeKey(song.artist)
+                    key.isNotBlank() && (artistCounts[key] ?: 0) >= maxPerArtist
+                }
+                if (remaining.isEmpty()) break
+            }
+
             val nextIdx = if (lastArtistKey == null) {
                 0
             } else {
@@ -306,7 +433,11 @@ object TasteMixGenerator {
             }
             val chosen = remaining.removeAt(nextIdx)
             result.add(chosen)
-            lastArtistKey = normalizeKey(chosen.artist)
+            val chosenArtistKey = normalizeKey(chosen.artist)
+            lastArtistKey = chosenArtistKey
+            if (chosenArtistKey.isNotBlank()) {
+                artistCounts[chosenArtistKey] = (artistCounts[chosenArtistKey] ?: 0) + 1
+            }
         }
 
         return result
@@ -330,37 +461,65 @@ object TasteMixGenerator {
         return result
     }
 
-    private fun buildArtistListSubtitle(songs: List<Song>): String {
-        val artists = songs.map { it.artist.trim() }.filter { it.isNotBlank() }.distinct().take(3)
-        return when (artists.size) {
-            0 -> "Selecionado para você"
-            1 -> "Com ${artists[0]}"
-            2 -> "Com ${artists[0]} e ${artists[1]}"
-            else -> "Com ${artists[0]}, ${artists[1]} e mais"
-        }
-    }
+    private fun extractFeaturedArtists(songs: List<Song>): List<String> =
+        songs.map { it.artist.trim() }.filter { it.isNotBlank() }.distinct().take(3)
 
-    private fun buildFeaturedReason(scored: ScoredAlbum, isRediscoveryDay: Boolean): String {
+    private fun buildArtistListSubtitle(artists: List<String>): String =
+        when (artists.size) {
+            0 -> "Picked for you"
+            1 -> "Featuring ${artists[0]}"
+            2 -> "Featuring ${artists[0]} and ${artists[1]}"
+            else -> "Featuring ${artists[0]}, ${artists[1]} and more"
+        }
+
+    private fun buildFeaturedReason(scored: ScoredAlbum, isRediscoveryDay: Boolean): FeaturedReason {
         val album = scored.album
         val genre = album.genre?.trim()?.takeIf { it.isNotBlank() }
         return if (isRediscoveryDay) {
             when {
-                genre != null && scored.genreScore > 0.0 -> "Baseado no seu gosto por $genre"
-                album.year != null -> "Um clássico de ${album.year} na sua biblioteca"
-                else -> "Um clássico da sua biblioteca"
+                genre != null && scored.genreScore > 0.0 -> FeaturedReason(
+                    text = "Based on your taste for $genre",
+                    kind = FeaturedReasonKind.GENRE_AFFINITY,
+                    arg = genre
+                )
+                album.year != null -> FeaturedReason(
+                    text = "A ${album.year} classic in your library",
+                    kind = FeaturedReasonKind.YEAR_CLASSIC,
+                    arg = album.year.toString()
+                )
+                else -> FeaturedReason(
+                    text = "A classic from your library",
+                    kind = FeaturedReasonKind.LIBRARY_CLASSIC,
+                    arg = null
+                )
             }
         } else {
             when {
-                scored.artistScore > 0.0 && scored.artistScore >= scored.genreScore ->
-                    "Porque você ouve ${album.artist}"
-                genre != null && scored.genreScore > 0.0 ->
-                    "Baseado no seu gosto por $genre"
-                album.isStarred ->
-                    "Um dos seus álbuns favoritos"
-                genre != null ->
-                    "Destaque de $genre na sua biblioteca"
-                else ->
-                    "Um clássico da sua biblioteca"
+                scored.artistScore > 0.0 && scored.artistScore >= scored.genreScore -> FeaturedReason(
+                    text = "Because you listen to ${album.artist}",
+                    kind = FeaturedReasonKind.ARTIST_AFFINITY,
+                    arg = album.artist
+                )
+                genre != null && scored.genreScore > 0.0 -> FeaturedReason(
+                    text = "Based on your taste for $genre",
+                    kind = FeaturedReasonKind.GENRE_AFFINITY,
+                    arg = genre
+                )
+                album.isStarred -> FeaturedReason(
+                    text = "One of your favorite albums",
+                    kind = FeaturedReasonKind.STARRED_ALBUM,
+                    arg = null
+                )
+                genre != null -> FeaturedReason(
+                    text = "$genre highlight in your library",
+                    kind = FeaturedReasonKind.GENRE_HIGHLIGHT,
+                    arg = genre
+                )
+                else -> FeaturedReason(
+                    text = "A classic from your library",
+                    kind = FeaturedReasonKind.LIBRARY_CLASSIC,
+                    arg = null
+                )
             }
         }
     }
@@ -375,6 +534,18 @@ object TasteMixGenerator {
         val artistScore: Double,
         val genreScore: Double,
         val totalScore: Double
+    )
+
+    private data class ScoredArtistEntry(
+        val artistKey: String,
+        val songs: List<Song>,
+        val score: Double
+    )
+
+    private data class FeaturedReason(
+        val text: String,
+        val kind: FeaturedReasonKind,
+        val arg: String?
     )
 
     private class TasteGraphIndex(

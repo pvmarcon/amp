@@ -115,7 +115,7 @@ class LibraryRepositoryShareTest {
     }
 
     @Test
-    fun `createSongShareUrl returns friendly PT-BR error when sharing is disabled with code 50`() = runTest {
+    fun `createSongShareUrl returns friendly English error when sharing is disabled with code 50`() = runTest {
         server.enqueue(
             okJson(
                 """
@@ -136,7 +136,7 @@ class LibraryRepositoryShareTest {
 
         assertTrue("Expected Result.failure", result.isFailure)
         assertEquals(
-            "O compartilhamento por link está desativado no seu servidor Navidrome.",
+            "Link sharing is disabled on your Navidrome server.",
             result.exceptionOrNull()?.message
         )
         assertEquals(1, server.requestCount)
@@ -149,7 +149,7 @@ class LibraryRepositoryShareTest {
 
         assertTrue("Expected Result.failure in Demo Mode", result.isFailure)
         assertEquals(
-            "Links compartilháveis requerem um servidor Navidrome conectado.",
+            "Shareable links require a connected Navidrome server.",
             result.exceptionOrNull()?.message
         )
         assertEquals(0, server.requestCount)
