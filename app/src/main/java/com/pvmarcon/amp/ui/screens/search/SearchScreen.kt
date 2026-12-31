@@ -37,12 +37,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.ui.components.AlbumCard
@@ -91,7 +93,7 @@ fun SearchScreen(
             .testTag("search_screen")
     ) {
         Text(
-            text = "Busca",
+            text = stringResource(R.string.cat_search_title),
             style = AmpTextStyles.LargeTitle,
             color = AmpColors.TextPrimary,
             modifier = Modifier.padding(
@@ -185,7 +187,7 @@ fun SearchScreen(
                             key = "header_artists",
                             contentType = "section_header"
                         ) {
-                            SearchSectionHeader(title = "Artistas")
+                            SearchSectionHeader(title = stringResource(R.string.cat_search_section_artists))
                         }
 
                         items(
@@ -214,7 +216,7 @@ fun SearchScreen(
                             contentType = "section_header"
                         ) {
                             SearchSectionHeader(
-                                title = "Álbuns",
+                                title = stringResource(R.string.cat_search_section_albums),
                                 modifier = Modifier.padding(top = AmpSpacing.Md)
                             )
                         }
@@ -258,7 +260,7 @@ fun SearchScreen(
                             contentType = "section_header"
                         ) {
                             SearchSectionHeader(
-                                title = "Músicas",
+                                title = stringResource(R.string.cat_search_section_songs),
                                 modifier = Modifier.padding(top = AmpSpacing.Md)
                             )
                         }
@@ -369,7 +371,7 @@ private fun SearchInputBar(
         textStyle = AmpTextStyles.Body,
         placeholder = {
             Text(
-                text = "Artistas, álbuns ou músicas",
+                text = stringResource(R.string.cat_search_placeholder),
                 style = AmpTextStyles.Body,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -392,7 +394,7 @@ private fun SearchInputBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Limpar busca",
+                        contentDescription = stringResource(R.string.cat_search_clear_cd),
                         tint = AmpColors.TextSecondary
                     )
                 }

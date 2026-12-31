@@ -33,10 +33,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.ui.components.AlbumCard
 import com.pvmarcon.amp.ui.components.AlbumQuickActionsSheet
@@ -184,7 +186,7 @@ fun HomeScreen(
                         contentType = "album_carousel_section"
                     ) {
                         HomeAlbumCarouselSection(
-                            title = "Adicionados recentemente",
+                            title = stringResource(R.string.cat_home_section_recently_added),
                             albums = uiState.feed.recentlyAdded,
                             coverArtUrlProvider = viewModel::coverArtUrl,
                             onAlbumClick = onAlbumClick,
@@ -200,7 +202,7 @@ fun HomeScreen(
                         contentType = "album_carousel_section"
                     ) {
                         HomeAlbumCarouselSection(
-                            title = "Mais ouvidos",
+                            title = stringResource(R.string.cat_home_section_most_played),
                             albums = uiState.feed.mostPlayed,
                             coverArtUrlProvider = viewModel::coverArtUrl,
                             onAlbumClick = onAlbumClick,
@@ -267,7 +269,7 @@ private fun HomeTopHeader(
             horizontalArrangement = Arrangement.spacedBy(AmpSpacing.Xs)
         ) {
             Text(
-                text = "Início",
+                text = stringResource(R.string.cat_home_title),
                 style = AmpTextStyles.LargeTitle,
                 color = AmpColors.TextPrimary
             )
@@ -285,7 +287,7 @@ private fun HomeTopHeader(
                         .testTag("home_demo_badge")
                 ) {
                     Text(
-                        text = "MODO DEMO",
+                        text = stringResource(R.string.cat_home_demo_badge),
                         style = AmpTextStyles.Caption2,
                         color = AmpColors.Warning
                     )
@@ -310,7 +312,7 @@ private fun HomeTopHeader(
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Atualizar biblioteca",
+                        contentDescription = stringResource(R.string.cat_home_sync_library_cd),
                         tint = AmpColors.TextPrimary
                     )
                 }
@@ -324,7 +326,7 @@ private fun HomeTopHeader(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
-                    contentDescription = "Ajustes",
+                    contentDescription = stringResource(R.string.cat_action_settings),
                     tint = AmpColors.TextPrimary
                 )
             }

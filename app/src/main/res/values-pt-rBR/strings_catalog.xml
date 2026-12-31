@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common actions, counts, errors & accessibility -->
+    <string name="cat_action_play">Tocar</string>
+    <string name="cat_action_shuffle">Aleatório</string>
+    <string name="cat_action_refresh">Atualizar</string>
+    <string name="cat_action_retry">Tentar novamente</string>
+    <string name="cat_action_dismiss">Dispensar</string>
+    <string name="cat_action_cancel">Cancelar</string>
+    <string name="cat_action_save">Salvar</string>
+    <string name="cat_action_create">Criar</string>
+    <string name="cat_action_rename">Renomear</string>
+    <string name="cat_action_delete">Excluir</string>
+    <string name="cat_action_clear">Limpar</string>
+    <string name="cat_action_back">Voltar</string>
+    <string name="cat_action_settings">Ajustes</string>
+    <string name="cat_action_play_next">Tocar a seguir</string>
+    <string name="cat_action_add_to_queue">Adicionar à fila</string>
+    <string name="cat_action_start_station">Criar estação</string>
+    <string name="cat_action_add_to_playlist">Adicionar à playlist</string>
+    <string name="cat_action_go_to_album">Ir para o álbum</string>
+    <string name="cat_action_go_to_artist">Ir para o artista</string>
+    <string name="cat_action_download_track">Baixar faixa</string>
+    <string name="cat_action_remove_download">Remover download</string>
+    <string name="cat_action_remove_from_playlist">Remover da playlist</string>
+
+    <string name="cat_a11y_open_album">Abrir álbum %1$s</string>
+    <string name="cat_a11y_open_artist">Abrir artista %1$s</string>
+    <string name="cat_a11y_open_playlist">Abrir playlist %1$s</string>
+    <string name="cat_a11y_album_cover">Capa de %1$s</string>
+    <string name="cat_a11y_artist_photo">Foto de %1$s</string>
+    <string name="cat_a11y_playlist_cover">Capa da playlist %1$s</string>
+
+    <string name="cat_count_track_one">1 faixa</string>
+    <string name="cat_count_track_many">%1$d faixas</string>
+    <string name="cat_count_song_one">1 música</string>
+    <string name="cat_count_song_many">%1$d músicas</string>
+    <string name="cat_count_album_one">1 álbum</string>
+    <string name="cat_count_album_many">%1$d álbuns</string>
+    <string name="cat_duration_minutes">%1$d min</string>
+
+    <string name="cat_error_play_album">Não foi possível reproduzir o álbum. Tente novamente.</string>
+    <string name="cat_error_shuffle_album">Não foi possível reproduzir o álbum em modo aleatório. Tente novamente.</string>
+    <string name="cat_error_add_album_queue">Não foi possível adicionar o álbum à fila. Tente novamente.</string>
+    <string name="cat_error_download_album">Não foi possível iniciar o download do álbum. Tente novamente.</string>
+
+    <!-- Home -->
+    <string name="cat_home_title">Início</string>
+    <string name="cat_home_demo_badge">MODO DEMO</string>
+    <string name="cat_home_sync_library_cd">Atualizar biblioteca</string>
+    <string name="cat_home_section_recently_added">Adicionados recentemente</string>
+    <string name="cat_home_section_most_played">Mais ouvidos</string>
+    <string name="cat_home_error_sync">Não foi possível sincronizar a biblioteca. Verifique sua conexão e tente novamente.</string>
+    <string name="cat_home_empty_title">Sua biblioteca ainda está vazia</string>
+    <string name="cat_home_empty_subtitle">Sincronize com o servidor para ver seus álbuns recentes e descobertas.</string>
+
+    <!-- Home Featured Hero -->
+    <string name="cat_home_featured_section_title">Destaque do dia</string>
+    <string name="cat_home_featured_headline_rediscover">Redescubra hoje</string>
+    <string name="cat_home_featured_headline_featured">Destaque de hoje</string>
+    <string name="cat_home_featured_reason_artist_affinity">Porque você ouve %1$s</string>
+    <string name="cat_home_featured_reason_genre_affinity">Com base no seu gosto por %1$s</string>
+    <string name="cat_home_featured_reason_starred">Um dos seus álbuns favoritos</string>
+    <string name="cat_home_featured_reason_genre_highlight">Destaque de %1$s na sua biblioteca</string>
+    <string name="cat_home_featured_reason_year_classic">Um clássico de %1$s na sua biblioteca</string>
+    <string name="cat_home_featured_reason_library_classic">Um clássico da sua biblioteca</string>
+
+    <!-- Home Mixes -->
+    <string name="cat_home_mixes_section_title">Mixes para você</string>
+    <string name="cat_home_mix_category_daily">Mix diário</string>
+    <string name="cat_home_mix_category_rediscovery">Redescoberta</string>
+    <string name="cat_home_mix_category_artist_focus">Foco no artista</string>
+    <string name="cat_home_mix_title_daily">Mix diário</string>
+    <string name="cat_home_mix_title_rediscovery">Pérolas esquecidas</string>
+    <string name="cat_home_mix_title_artist_focus">Foco em %1$s</string>
+    <string name="cat_home_mix_subtitle_picked">Escolhido para você</string>
+    <string name="cat_home_mix_subtitle_featuring_1">Com %1$s</string>
+    <string name="cat_home_mix_subtitle_featuring_2">Com %1$s e %2$s</string>
+    <string name="cat_home_mix_subtitle_featuring_more">Com %1$s, %2$s e mais</string>
+    <string name="cat_home_mix_subtitle_rediscovery">Faixas pouco ouvidas para redescobrir</string>
+    <string name="cat_home_mix_subtitle_artist_focus">%1$s e faixas ligadas ao seu gosto</string>
+    <string name="cat_home_mix_play_cd">Tocar %1$s</string>
+
+    <!-- Home Discover Preview -->
+    <string name="cat_home_discover_title">Para descobrir</string>
+    <string name="cat_home_discover_see_all">Ver todos</string>
+    <string name="cat_home_discover_search_slskd">Buscar no slskd</string>
+    <string name="cat_home_discover_search_slskd_cd">Buscar %1$s no slskd</string>
+
+    <!-- Library -->
+    <string name="cat_library_title">Biblioteca</string>
+    <string name="cat_library_tab_albums">Álbuns</string>
+    <string name="cat_library_tab_artists">Artistas</string>
+    <string name="cat_library_tab_songs">Músicas</string>
+    <string name="cat_library_tab_favorites">Favoritos</string>
+    <string name="cat_library_tab_downloaded">Baixados</string>
+    <string name="cat_library_tab_playlists">Playlists</string>
+    <string name="cat_library_tab_genres">Gêneros</string>
+    <string name="cat_library_empty_albums_title">Nenhum álbum encontrado</string>
+    <string name="cat_library_empty_albums_subtitle">Sincronize sua biblioteca para carregar seus álbuns.</string>
+    <string name="cat_library_empty_artists_title">Nenhum artista encontrado</string>
+    <string name="cat_library_empty_artists_subtitle">Seus artistas aparecerão aqui após a sincronização.</string>
+    <string name="cat_library_empty_songs_title">Nenhuma música encontrada</string>
+    <string name="cat_library_empty_songs_subtitle">Sincronize sua biblioteca para ouvir suas faixas.</string>
+    <string name="cat_library_empty_favorites_title">Nenhum favorito ainda</string>
+    <string name="cat_library_empty_favorites_subtitle">Toque no coração em qualquer faixa para salvar nos favoritos.</string>
+    <string name="cat_library_empty_downloaded_title">Nenhuma faixa baixada</string>
+    <string name="cat_library_empty_downloaded_subtitle">Baixe faixas, álbuns ou playlists para ouvir sem internet.</string>
+    <string name="cat_library_empty_playlists_title">Nenhuma playlist encontrada</string>
+    <string name="cat_library_empty_playlists_subtitle">Crie uma nova playlist ou sincronize suas playlists do servidor.</string>
+    <string name="cat_library_empty_genres_title">Nenhum gênero encontrado</string>
+    <string name="cat_library_empty_genres_subtitle">Os gêneros musicais da sua biblioteca aparecerão aqui.</string>
+    <string name="cat_library_empty_genre_songs_title">Nenhuma música em \"%1$s\"</string>
+    <string name="cat_library_empty_genre_songs_subtitle">Limpe o filtro de gênero para ver todas as faixas.</string>
+    <string name="cat_library_clear_filter">Limpar filtro</string>
+    <string name="cat_library_genre_filter_label">Gênero: %1$s</string>
+    <string name="cat_library_clear_genre_filter_cd">Limpar filtro de gênero</string>
+    <string name="cat_library_new_playlist">Nova playlist</string>
+    <string name="cat_library_rename_playlist">Renomear playlist</string>
+    <string name="cat_library_delete_playlist">Excluir playlist</string>
+    <string name="cat_library_delete_playlist_confirm_message">Tem certeza de que deseja excluir \"%1$s\"? Essa ação não pode ser desfeita.</string>
+    <string name="cat_library_playlist_name_placeholder">Nome da playlist</string>
+    <string name="cat_library_no_editable_playlists">Nenhuma playlist editável disponível.</string>
+    <string name="cat_library_playlist_more_cd">Mais ações para %1$s</string>
+    <string name="cat_library_filter_genre_cd">Filtrar músicas de %1$s</string>
+
+    <!-- Detail -->
+    <string name="cat_detail_album_not_found">Álbum não encontrado.</string>
+    <string name="cat_detail_artist_not_found">Artista não encontrado.</string>
+    <string name="cat_detail_playlist_not_found">Playlist não encontrada.</string>
+    <string name="cat_detail_download_album">Baixar álbum</string>
+    <string name="cat_detail_remove_album_download">Remover download do álbum</string>
+    <string name="cat_detail_download_playlist">Baixar playlist</string>
+    <string name="cat_detail_remove_playlist_download">Remover download da playlist</string>
+    <string name="cat_detail_station_created">Estação criada com base em \"%1$s\"</string>
+    <string name="cat_detail_artist_albums_section">Álbuns</string>
+    <string name="cat_detail_artist_no_albums">Nenhum álbum encontrado para este artista.</string>
+    <string name="cat_detail_playlist_more_cd">Mais ações da playlist</string>
+    <string name="cat_detail_playlist_smart_badge">Playlist inteligente</string>
+    <string name="cat_detail_playlist_empty">Esta playlist ainda não possui faixas.</string>
+    <string name="cat_detail_no_playlists_available">Nenhuma playlist disponível. Crie uma na aba Biblioteca.</string>
+    <string name="cat_detail_error_load_album">Não foi possível carregar este álbum. Verifique sua conexão e tente novamente.</string>
+    <string name="cat_detail_error_load_artist">Não foi possível carregar este artista. Verifique sua conexão e tente novamente.</string>
+    <string name="cat_detail_error_load_playlist">Não foi possível carregar esta playlist. Verifique sua conexão e tente novamente.</string>
+    <string name="cat_detail_msg_album_download_removed">Download do álbum removido</string>
+    <string name="cat_detail_msg_album_download_remove_error">Não foi possível remover o download do álbum.</string>
+    <string name="cat_detail_msg_album_downloaded">Álbum baixado para uso offline</string>
+    <string name="cat_detail_msg_album_download_error">Não foi possível baixar o álbum.</string>
+    <string name="cat_detail_msg_track_download_removed">Download removido</string>
+    <string name="cat_detail_msg_track_download_remove_error">Não foi possível remover o download.</string>
+    <string name="cat_detail_msg_track_downloaded">Faixa baixada para uso offline</string>
+    <string name="cat_detail_msg_track_download_error">Não foi possível baixar a faixa.</string>
+    <string name="cat_detail_msg_added_to_playlist">Adicionada a \"%1$s\"</string>
+    <string name="cat_detail_msg_add_to_playlist_error">Não foi possível adicionar à playlist.</string>
+    <string name="cat_detail_msg_playlist_download_removed">Download da playlist removido</string>
+    <string name="cat_detail_msg_playlist_download_remove_error">Não foi possível remover o download da playlist.</string>
+    <string name="cat_detail_msg_playlist_downloaded">Playlist baixada para uso offline</string>
+    <string name="cat_detail_msg_playlist_download_error">Não foi possível baixar a playlist.</string>
+    <string name="cat_detail_msg_track_removed_from_playlist">Faixa removida da playlist</string>
+    <string name="cat_detail_msg_track_remove_from_playlist_error">Não foi possível remover a faixa da playlist.</string>
+    <string name="cat_detail_msg_playlist_renamed">Playlist renomeada</string>
+    <string name="cat_detail_msg_playlist_rename_error">Não foi possível renomear a playlist.</string>
+    <string name="cat_detail_msg_playlist_delete_error">Não foi possível excluir a playlist.</string>
+
+    <!-- Search -->
+    <string name="cat_search_title">Busca</string>
+    <string name="cat_search_section_artists">Artistas</string>
+    <string name="cat_search_section_albums">Álbuns</string>
+    <string name="cat_search_section_songs">Músicas</string>
+    <string name="cat_search_placeholder">Artistas, álbuns ou músicas</string>
+    <string name="cat_search_clear_cd">Limpar busca</string>
+    <string name="cat_search_recent_title">Buscas recentes</string>
+    <string name="cat_search_browse_genres">Explorar gêneros</string>
+    <string name="cat_search_recent_query_cd">Buscar %1$s</string>
+    <string name="cat_search_recent_remove_cd">Remover %1$s das buscas recentes</string>
+    <string name="cat_search_browse_genre_cd">Explorar gênero %1$s</string>
+    <string name="cat_search_idle_title">Buscar na biblioteca</string>
+    <string name="cat_search_idle_subtitle">Encontre artistas, álbuns e músicas instantaneamente.</string>
+    <string name="cat_search_empty_title">Nenhum resultado para \"%1$s\"</string>
+    <string name="cat_search_empty_subtitle">Tente outro artista, álbum ou faixa.</string>
+    <string name="cat_search_error_generic">Não foi possível concluir a busca. Verifique sua conexão e tente novamente.</string>
+</resources>

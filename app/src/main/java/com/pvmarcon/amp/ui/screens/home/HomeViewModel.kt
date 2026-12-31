@@ -1,7 +1,10 @@
 package com.pvmarcon.amp.ui.screens.home
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.ExternalRecommendation
 import com.pvmarcon.amp.domain.model.FeaturedAlbumPick
@@ -14,7 +17,9 @@ import com.pvmarcon.amp.domain.repository.OfflineRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.domain.repository.TasteRepository
 import com.pvmarcon.amp.player.AmpPlayerController
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -62,6 +67,7 @@ private data class HomeDiscoverySnapshot(
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository,
     private val tasteRepository: TasteRepository,
@@ -69,6 +75,9 @@ class HomeViewModel @Inject constructor(
     private val offlineRepository: OfflineRepository,
     private val playerController: AmpPlayerController
 ) : ViewModel() {
+
+    private fun localizedString(@StringRes resId: Int): String =
+        AppLocaleHelper.localizedContext(appContext).getString(resId)
 
     private val isSyncing = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
@@ -149,8 +158,7 @@ class HomeViewModel @Inject constructor(
             try {
                 val result = libraryRepository.syncLibrary()
                 if (result.isFailure) {
-                    errorMessage.value =
-                        "Não foi possível sincronizar a biblioteca. Verifique sua conexão e tente novamente."
+                    errorMessage.value = localizedString(R.string.cat_home_error_sync)
                 } else {
                     discoveryRepository.refreshRecommendations(force = false)
                 }
@@ -173,7 +181,7 @@ class HomeViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                errorMessage.value = "Não foi possível reproduzir o álbum. Tente novamente."
+                errorMessage.value = localizedString(R.string.cat_error_play_album)
             }
         }
     }
@@ -189,7 +197,7 @@ class HomeViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                errorMessage.value = "Não foi possível reproduzir o álbum em modo aleatório. Tente novamente."
+                errorMessage.value = localizedString(R.string.cat_error_shuffle_album)
             }
         }
     }
@@ -203,7 +211,7 @@ class HomeViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                errorMessage.value = "Não foi possível adicionar o álbum à fila. Tente novamente."
+                errorMessage.value = localizedString(R.string.cat_error_add_album_queue)
             }
         }
     }
@@ -213,12 +221,12 @@ class HomeViewModel @Inject constructor(
             try {
                 val result = offlineRepository.downloadAlbum(albumId)
                 if (result.isFailure) {
-                    errorMessage.value = "Não foi possível iniciar o download do álbum. Tente novamente."
+                    errorMessage.value = localizedString(R.string.cat_error_download_album)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                errorMessage.value = "Não foi possível iniciar o download do álbum. Tente novamente."
+                errorMessage.value = localizedString(R.string.cat_error_download_album)
             }
         }
     }

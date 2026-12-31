@@ -27,12 +27,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.FeaturedAlbumPick
+import com.pvmarcon.amp.domain.model.FeaturedReasonKind
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -45,7 +48,7 @@ import com.pvmarcon.amp.ui.theme.tabular
 private val FeaturedArtworkSize = 112.dp
 
 /**
- * Editorial "Destaque do dia" hero card with subtle dynamic gradient tint,
+ * Editorial "Featured today" hero card with subtle dynamic gradient tint,
  * album metadata, reason caption, and primary play CTA.
  */
 @Composable
@@ -68,16 +71,20 @@ fun HomeFeaturedHeroCard(
             else -> fallbackPalette
         }
     }
-    val metadataLine = remember(album.year, album.songCount) {
-        buildFeaturedMetadata(album)
+    val metadataLine = buildFeaturedMetadata(album)
+    val headlineLabel = if (featured.isRediscovery) {
+        stringResource(R.string.cat_home_featured_headline_rediscover)
+    } else {
+        stringResource(R.string.cat_home_featured_headline_featured)
     }
+    val reasonText = localizedFeaturedReason(featured)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
     ) {
         Text(
-            text = "Destaque do dia",
+            text = stringResource(R.string.cat_home_featured_section_title),
             style = AmpTextStyles.Title2,
             color = AmpColors.TextPrimary,
             modifier = Modifier.padding(horizontal = AmpSpacing.Md)
@@ -104,7 +111,7 @@ fun HomeFeaturedHeroCard(
                 .border(1.dp, AmpColors.Hairline, AmpRadii.LargeShape)
                 .clickable(
                     role = Role.Button,
-                    onClickLabel = "Abrir álbum ${album.title}",
+                    onClickLabel = stringResource(R.string.cat_a11y_open_album, album.title),
                     onClick = onAlbumClick
                 )
                 .padding(AmpSpacing.Md)
@@ -119,7 +126,7 @@ fun HomeFeaturedHeroCard(
                 ArtworkImage(
                     coverArtId = album.coverArtId,
                     coverArtUrl = coverArtUrl,
-                    contentDescription = "Capa de ${album.title}",
+                    contentDescription = stringResource(R.string.cat_a11y_album_cover, album.title),
                     cornerRadius = AmpRadii.Medium,
                     modifier = Modifier.size(FeaturedArtworkSize)
                 )
@@ -128,9 +135,9 @@ fun HomeFeaturedHeroCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(AmpSpacing.Xxs)
                 ) {
-                    if (featured.headlineLabel.isNotBlank()) {
+                    if (headlineLabel.isNotBlank()) {
                         Text(
-                            text = featured.headlineLabel,
+                            text = headlineLabel,
                             style = AmpTextStyles.Caption1.copy(fontWeight = FontWeight.SemiBold),
                             color = cardPalette.accent,
                             maxLines = 1,
@@ -166,9 +173,9 @@ fun HomeFeaturedHeroCard(
                 }
             }
 
-            if (featured.reason.isNotBlank()) {
+            if (reasonText.isNotBlank()) {
                 Text(
-                    text = featured.reason,
+                    text = reasonText,
                     style = AmpTextStyles.Footnote,
                     color = AmpColors.TextSecondary,
                     maxLines = 2,
@@ -198,7 +205,7 @@ fun HomeFeaturedHeroCard(
                 )
                 Spacer(modifier = Modifier.width(AmpSpacing.Xxs))
                 Text(
-                    text = "Tocar",
+                    text = stringResource(R.string.cat_action_play),
                     style = AmpTextStyles.Headline
                 )
             }
@@ -206,13 +213,56 @@ fun HomeFeaturedHeroCard(
     }
 }
 
-private fun buildFeaturedMetadata(album: Album): String {
-    val parts = buildList {
-        album.year?.takeIf { it > 0 }?.let { add(it.toString()) }
-        if (album.songCount > 0) {
-            val label = if (album.songCount == 1) "1 faixa" else "${album.songCount} faixas"
-            add(label)
+@Composable
+private fun localizedFeaturedReason(featured: FeaturedAlbumPick): String {
+    val album = featured.album
+    return when (featured.reasonKind) {
+        FeaturedReasonKind.ARTIST_AFFINITY -> stringResource(
+            R.string.cat_home_featured_reason_artist_affinity,
+            featured.reasonArg ?: album.artist
+        )
+        FeaturedReasonKind.GENRE_AFFINITY -> {
+            val genre = featured.reasonArg ?: album.genre
+            if (!genre.isNullOrBlank()) {
+                stringResource(R.string.cat_home_featured_reason_genre_affinity, genre)
+            } else {
+                stringResource(R.string.cat_home_featured_reason_library_classic)
+            }
         }
+        FeaturedReasonKind.STARRED_ALBUM -> stringResource(R.string.cat_home_featured_reason_starred)
+        FeaturedReasonKind.GENRE_HIGHLIGHT -> {
+            val genre = featured.reasonArg ?: album.genre
+            if (!genre.isNullOrBlank()) {
+                stringResource(R.string.cat_home_featured_reason_genre_highlight, genre)
+            } else {
+                stringResource(R.string.cat_home_featured_reason_library_classic)
+            }
+        }
+        FeaturedReasonKind.YEAR_CLASSIC -> {
+            val year = featured.reasonArg ?: album.year?.toString()
+            if (!year.isNullOrBlank()) {
+                stringResource(R.string.cat_home_featured_reason_year_classic, year)
+            } else {
+                stringResource(R.string.cat_home_featured_reason_library_classic)
+            }
+        }
+        FeaturedReasonKind.LIBRARY_CLASSIC -> stringResource(R.string.cat_home_featured_reason_library_classic)
     }
-    return parts.joinToString(" · ")
+}
+
+@Composable
+private fun buildFeaturedMetadata(album: Album): String {
+    val trackLabel = if (album.songCount > 0) {
+        if (album.songCount == 1) {
+            stringResource(R.string.cat_count_track_one)
+        } else {
+            stringResource(R.string.cat_count_track_many, album.songCount)
+        }
+    } else {
+        null
+    }
+    return buildList {
+        album.year?.takeIf { it > 0 }?.let { add(it.toString()) }
+        if (trackLabel != null) add(trackLabel)
+    }.joinToString(" · ")
 }

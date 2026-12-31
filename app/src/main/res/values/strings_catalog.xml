@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common actions, counts, errors & accessibility -->
+    <string name="cat_action_play">Play</string>
+    <string name="cat_action_shuffle">Shuffle</string>
+    <string name="cat_action_refresh">Refresh</string>
+    <string name="cat_action_retry">Try again</string>
+    <string name="cat_action_dismiss">Dismiss</string>
+    <string name="cat_action_cancel">Cancel</string>
+    <string name="cat_action_save">Save</string>
+    <string name="cat_action_create">Create</string>
+    <string name="cat_action_rename">Rename</string>
+    <string name="cat_action_delete">Delete</string>
+    <string name="cat_action_clear">Clear</string>
+    <string name="cat_action_back">Back</string>
+    <string name="cat_action_settings">Settings</string>
+    <string name="cat_action_play_next">Play next</string>
+    <string name="cat_action_add_to_queue">Add to queue</string>
+    <string name="cat_action_start_station">Create station</string>
+    <string name="cat_action_add_to_playlist">Add to playlist</string>
+    <string name="cat_action_go_to_album">Go to album</string>
+    <string name="cat_action_go_to_artist">Go to artist</string>
+    <string name="cat_action_download_track">Download track</string>
+    <string name="cat_action_remove_download">Remove download</string>
+    <string name="cat_action_remove_from_playlist">Remove from playlist</string>
+
+    <string name="cat_a11y_open_album">Open album %1$s</string>
+    <string name="cat_a11y_open_artist">Open artist %1$s</string>
+    <string name="cat_a11y_open_playlist">Open playlist %1$s</string>
+    <string name="cat_a11y_album_cover">Cover art for %1$s</string>
+    <string name="cat_a11y_artist_photo">Photo of %1$s</string>
+    <string name="cat_a11y_playlist_cover">Cover art for playlist %1$s</string>
+
+    <string name="cat_count_track_one">1 track</string>
+    <string name="cat_count_track_many">%1$d tracks</string>
+    <string name="cat_count_song_one">1 song</string>
+    <string name="cat_count_song_many">%1$d songs</string>
+    <string name="cat_count_album_one">1 album</string>
+    <string name="cat_count_album_many">%1$d albums</string>
+    <string name="cat_duration_minutes">%1$d min</string>
+
+    <string name="cat_error_play_album">Could not play the album. Try again.</string>
+    <string name="cat_error_shuffle_album">Could not shuffle the album. Try again.</string>
+    <string name="cat_error_add_album_queue">Could not add the album to the queue. Try again.</string>
+    <string name="cat_error_download_album">Could not start the album download. Try again.</string>
+
+    <!-- Home -->
+    <string name="cat_home_title">Home</string>
+    <string name="cat_home_demo_badge">DEMO MODE</string>
+    <string name="cat_home_sync_library_cd">Refresh library</string>
+    <string name="cat_home_section_recently_added">Recently added</string>
+    <string name="cat_home_section_most_played">Most played</string>
+    <string name="cat_home_error_sync">Could not sync the library. Check your connection and try again.</string>
+    <string name="cat_home_empty_title">Your library is still empty</string>
+    <string name="cat_home_empty_subtitle">Sync with your server to see your recent albums and discoveries.</string>
+
+    <!-- Home Featured Hero -->
+    <string name="cat_home_featured_section_title">Featured today</string>
+    <string name="cat_home_featured_headline_rediscover">Rediscover today</string>
+    <string name="cat_home_featured_headline_featured">Featured today</string>
+    <string name="cat_home_featured_reason_artist_affinity">Because you listen to %1$s</string>
+    <string name="cat_home_featured_reason_genre_affinity">Based on your taste for %1$s</string>
+    <string name="cat_home_featured_reason_starred">One of your favorite albums</string>
+    <string name="cat_home_featured_reason_genre_highlight">%1$s highlight in your library</string>
+    <string name="cat_home_featured_reason_year_classic">A %1$s classic in your library</string>
+    <string name="cat_home_featured_reason_library_classic">A classic from your library</string>
+
+    <!-- Home Mixes -->
+    <string name="cat_home_mixes_section_title">Mixes for you</string>
+    <string name="cat_home_mix_category_daily">Daily mix</string>
+    <string name="cat_home_mix_category_rediscovery">Rediscovery</string>
+    <string name="cat_home_mix_category_artist_focus">Artist focus</string>
+    <string name="cat_home_mix_title_daily">Daily Mix</string>
+    <string name="cat_home_mix_title_rediscovery">Forgotten Gems</string>
+    <string name="cat_home_mix_title_artist_focus">Focus on %1$s</string>
+    <string name="cat_home_mix_subtitle_picked">Picked for you</string>
+    <string name="cat_home_mix_subtitle_featuring_1">Featuring %1$s</string>
+    <string name="cat_home_mix_subtitle_featuring_2">Featuring %1$s and %2$s</string>
+    <string name="cat_home_mix_subtitle_featuring_more">Featuring %1$s, %2$s and more</string>
+    <string name="cat_home_mix_subtitle_rediscovery">Rarely played tracks to rediscover</string>
+    <string name="cat_home_mix_subtitle_artist_focus">%1$s and tracks connected to your taste</string>
+    <string name="cat_home_mix_play_cd">Play %1$s</string>
+
+    <!-- Home Discover Preview -->
+    <string name="cat_home_discover_title">Discover</string>
+    <string name="cat_home_discover_see_all">See all</string>
+    <string name="cat_home_discover_search_slskd">Search on slskd</string>
+    <string name="cat_home_discover_search_slskd_cd">Search %1$s on slskd</string>
+
+    <!-- Library -->
+    <string name="cat_library_title">Library</string>
+    <string name="cat_library_tab_albums">Albums</string>
+    <string name="cat_library_tab_artists">Artists</string>
+    <string name="cat_library_tab_songs">Songs</string>
+    <string name="cat_library_tab_favorites">Favorites</string>
+    <string name="cat_library_tab_downloaded">Downloaded</string>
+    <string name="cat_library_tab_playlists">Playlists</string>
+    <string name="cat_library_tab_genres">Genres</string>
+    <string name="cat_library_empty_albums_title">No albums found</string>
+    <string name="cat_library_empty_albums_subtitle">Sync your library to load your albums.</string>
+    <string name="cat_library_empty_artists_title">No artists found</string>
+    <string name="cat_library_empty_artists_subtitle">Your artists will appear here after syncing.</string>
+    <string name="cat_library_empty_songs_title">No songs found</string>
+    <string name="cat_library_empty_songs_subtitle">Sync your library to listen to your tracks.</string>
+    <string name="cat_library_empty_favorites_title">No favorites yet</string>
+    <string name="cat_library_empty_favorites_subtitle">Tap the heart on any track to save it to favorites.</string>
+    <string name="cat_library_empty_downloaded_title">No downloaded tracks</string>
+    <string name="cat_library_empty_downloaded_subtitle">Download tracks, albums, or playlists to listen offline.</string>
+    <string name="cat_library_empty_playlists_title">No playlists found</string>
+    <string name="cat_library_empty_playlists_subtitle">Create a new playlist or sync your playlists from the server.</string>
+    <string name="cat_library_empty_genres_title">No genres found</string>
+    <string name="cat_library_empty_genres_subtitle">Your library\'s music genres will appear here.</string>
+    <string name="cat_library_empty_genre_songs_title">No songs in \"%1$s\"</string>
+    <string name="cat_library_empty_genre_songs_subtitle">Clear the genre filter to view all tracks.</string>
+    <string name="cat_library_clear_filter">Clear filter</string>
+    <string name="cat_library_genre_filter_label">Genre: %1$s</string>
+    <string name="cat_library_clear_genre_filter_cd">Clear genre filter</string>
+    <string name="cat_library_new_playlist">New playlist</string>
+    <string name="cat_library_rename_playlist">Rename playlist</string>
+    <string name="cat_library_delete_playlist">Delete playlist</string>
+    <string name="cat_library_delete_playlist_confirm_message">Are you sure you want to delete \"%1$s\"? This action cannot be undone.</string>
+    <string name="cat_library_playlist_name_placeholder">Playlist name</string>
+    <string name="cat_library_no_editable_playlists">No editable playlists available.</string>
+    <string name="cat_library_playlist_more_cd">More actions for %1$s</string>
+    <string name="cat_library_filter_genre_cd">Filter songs in %1$s</string>
+
+    <!-- Detail -->
+    <string name="cat_detail_album_not_found">Album not found.</string>
+    <string name="cat_detail_artist_not_found">Artist not found.</string>
+    <string name="cat_detail_playlist_not_found">Playlist not found.</string>
+    <string name="cat_detail_download_album">Download album</string>
+    <string name="cat_detail_remove_album_download">Remove album download</string>
+    <string name="cat_detail_download_playlist">Download playlist</string>
+    <string name="cat_detail_remove_playlist_download">Remove playlist download</string>
+    <string name="cat_detail_station_created">Station created from \"%1$s\"</string>
+    <string name="cat_detail_artist_albums_section">Albums</string>
+    <string name="cat_detail_artist_no_albums">No albums found for this artist.</string>
+    <string name="cat_detail_playlist_more_cd">More playlist actions</string>
+    <string name="cat_detail_playlist_smart_badge">Smart playlist</string>
+    <string name="cat_detail_playlist_empty">This playlist doesn\'t have any tracks yet.</string>
+    <string name="cat_detail_no_playlists_available">No playlists available. Create one in the Library tab.</string>
+    <string name="cat_detail_error_load_album">Could not load this album. Check your connection and try again.</string>
+    <string name="cat_detail_error_load_artist">Could not load this artist. Check your connection and try again.</string>
+    <string name="cat_detail_error_load_playlist">Could not load this playlist. Check your connection and try again.</string>
+    <string name="cat_detail_msg_album_download_removed">Album download removed</string>
+    <string name="cat_detail_msg_album_download_remove_error">Could not remove the album download.</string>
+    <string name="cat_detail_msg_album_downloaded">Album downloaded for offline listening</string>
+    <string name="cat_detail_msg_album_download_error">Could not download the album.</string>
+    <string name="cat_detail_msg_track_download_removed">Download removed</string>
+    <string name="cat_detail_msg_track_download_remove_error">Could not remove the download.</string>
+    <string name="cat_detail_msg_track_downloaded">Track downloaded for offline listening</string>
+    <string name="cat_detail_msg_track_download_error">Could not download the track.</string>
+    <string name="cat_detail_msg_added_to_playlist">Added to \"%1$s\"</string>
+    <string name="cat_detail_msg_add_to_playlist_error">Could not add to the playlist.</string>
+    <string name="cat_detail_msg_playlist_download_removed">Playlist download removed</string>
+    <string name="cat_detail_msg_playlist_download_remove_error">Could not remove the playlist download.</string>
+    <string name="cat_detail_msg_playlist_downloaded">Playlist downloaded for offline listening</string>
+    <string name="cat_detail_msg_playlist_download_error">Could not download the playlist.</string>
+    <string name="cat_detail_msg_track_removed_from_playlist">Track removed from playlist</string>
+    <string name="cat_detail_msg_track_remove_from_playlist_error">Could not remove the track from the playlist.</string>
+    <string name="cat_detail_msg_playlist_renamed">Playlist renamed</string>
+    <string name="cat_detail_msg_playlist_rename_error">Could not rename the playlist.</string>
+    <string name="cat_detail_msg_playlist_delete_error">Could not delete the playlist.</string>
+
+    <!-- Search -->
+    <string name="cat_search_title">Search</string>
+    <string name="cat_search_section_artists">Artists</string>
+    <string name="cat_search_section_albums">Albums</string>
+    <string name="cat_search_section_songs">Songs</string>
+    <string name="cat_search_placeholder">Artists, albums, or songs</string>
+    <string name="cat_search_clear_cd">Clear search</string>
+    <string name="cat_search_recent_title">Recent searches</string>
+    <string name="cat_search_browse_genres">Browse genres</string>
+    <string name="cat_search_recent_query_cd">Search %1$s</string>
+    <string name="cat_search_recent_remove_cd">Remove %1$s from recent searches</string>
+    <string name="cat_search_browse_genre_cd">Browse genre %1$s</string>
+    <string name="cat_search_idle_title">Search your library</string>
+    <string name="cat_search_idle_subtitle">Find artists, albums, and songs instantly.</string>
+    <string name="cat_search_empty_title">No results for \"%1$s\"</string>
+    <string name="cat_search_empty_subtitle">Try another artist, album, or track.</string>
+    <string name="cat_search_error_generic">Could not complete the search. Check your connection and try again.</string>
+</resources>

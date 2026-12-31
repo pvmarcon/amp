@@ -28,10 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.LibraryDiagnosticSeverity
 import com.pvmarcon.amp.domain.model.LibrarySyncDiagnostic
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -72,7 +74,7 @@ internal fun HomeErrorBanner(
                     .testTag("home_error_retry_button")
             ) {
                 Text(
-                    text = "Tentar novamente",
+                    text = stringResource(R.string.cat_action_retry),
                     style = AmpTextStyles.Subhead,
                     color = AmpColors.DefaultAccentLight
                 )
@@ -84,7 +86,7 @@ internal fun HomeErrorBanner(
                     .testTag("home_error_dismiss_button")
             ) {
                 Text(
-                    text = "Dispensar",
+                    text = stringResource(R.string.cat_action_dismiss),
                     style = AmpTextStyles.Subhead,
                     color = AmpColors.TextSecondary
                 )
@@ -165,7 +167,7 @@ internal fun HomeDiagnosticBanner(
                     .testTag("home_diagnostic_retry_button")
             ) {
                 Text(
-                    text = "Atualizar",
+                    text = stringResource(R.string.cat_action_refresh),
                     style = AmpTextStyles.Subhead,
                     color = AmpColors.DefaultAccentLight
                 )
@@ -177,7 +179,7 @@ internal fun HomeDiagnosticBanner(
                     .testTag("home_diagnostic_dismiss_button")
             ) {
                 Text(
-                    text = "Dispensar",
+                    text = stringResource(R.string.cat_action_dismiss),
                     style = AmpTextStyles.Subhead,
                     color = AmpColors.TextSecondary
                 )
@@ -227,15 +229,14 @@ internal fun HomeEmptyState(
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Md))
         Text(
-            text = diagnostic?.title ?: "Sua biblioteca ainda está vazia",
+            text = diagnostic?.title ?: stringResource(R.string.cat_home_empty_title),
             style = AmpTextStyles.Title3,
             color = AmpColors.TextPrimary,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Xs))
         Text(
-            text = diagnostic?.message
-                ?: "Sincronize com o servidor para ver seus álbuns recentes e descobertas.",
+            text = diagnostic?.message ?: stringResource(R.string.cat_home_empty_subtitle),
             style = AmpTextStyles.Subhead,
             color = AmpColors.TextSecondary,
             textAlign = TextAlign.Center
@@ -253,7 +254,7 @@ internal fun HomeEmptyState(
                 .testTag("home_empty_sync_button")
         ) {
             Text(
-                text = "Atualizar",
+                text = stringResource(R.string.cat_action_refresh),
                 style = AmpTextStyles.Headline
             )
         }

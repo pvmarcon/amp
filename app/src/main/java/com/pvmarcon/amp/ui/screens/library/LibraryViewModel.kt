@@ -1,7 +1,9 @@
 package com.pvmarcon.amp.ui.screens.library
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.Artist
 import com.pvmarcon.amp.domain.model.Genre
@@ -22,16 +24,16 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 enum class LibraryTab(
-    val label: String,
+    @StringRes val labelRes: Int,
     val tagSuffix: String
 ) {
-    ALBUMS("Álbuns", "albums"),
-    ARTISTS("Artistas", "artists"),
-    SONGS("Músicas", "songs"),
-    FAVORITES("Favoritos", "favorites"),
-    DOWNLOADED("Baixados", "downloaded"),
-    PLAYLISTS("Playlists", "playlists"),
-    GENRES("Gêneros", "genres")
+    ALBUMS(R.string.cat_library_tab_albums, "albums"),
+    ARTISTS(R.string.cat_library_tab_artists, "artists"),
+    SONGS(R.string.cat_library_tab_songs, "songs"),
+    FAVORITES(R.string.cat_library_tab_favorites, "favorites"),
+    DOWNLOADED(R.string.cat_library_tab_downloaded, "downloaded"),
+    PLAYLISTS(R.string.cat_library_tab_playlists, "playlists"),
+    GENRES(R.string.cat_library_tab_genres, "genres")
 }
 
 data class LibraryUiState(

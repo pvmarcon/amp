@@ -79,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -89,6 +90,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.Artist
 import com.pvmarcon.amp.domain.model.DownloadStatus
@@ -176,7 +178,7 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Biblioteca",
+                text = stringResource(R.string.cat_library_title),
                 style = AmpTextStyles.LargeTitle,
                 color = AmpColors.TextPrimary
             )
@@ -189,7 +191,7 @@ fun LibraryScreen(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
-                    contentDescription = "Ajustes",
+                    contentDescription = stringResource(R.string.cat_action_settings),
                     tint = AmpColors.TextPrimary
                 )
             }
@@ -210,7 +212,7 @@ fun LibraryScreen(
             ) { tab ->
                 val isSelected = tab == uiState.selectedTab
                 LibraryTabChip(
-                    label = tab.label,
+                    label = stringResource(tab.labelRes),
                     isSelected = isSelected,
                     accentColor = palette.accent,
                     onAccentColor = palette.onAccent,
@@ -287,8 +289,8 @@ fun LibraryScreen(
                 onMoreClick = { selectedSongForSheet = it },
                 onClearGenre = viewModel::clearGenreFilter,
                 onSyncClick = viewModel::syncLibrary,
-                emptyTitle = "Nenhuma música encontrada",
-                emptySubtitle = "Sincronize sua biblioteca para ouvir suas faixas.",
+                emptyTitle = stringResource(R.string.cat_library_empty_songs_title),
+                emptySubtitle = stringResource(R.string.cat_library_empty_songs_subtitle),
                 listTestTag = "library_songs_list",
                 rowTestTagPrefix = "library_song",
                 contentBottomPadding = contentBottomPadding
@@ -314,8 +316,8 @@ fun LibraryScreen(
                 onMoreClick = { selectedSongForSheet = it },
                 onClearGenre = {},
                 onSyncClick = null,
-                emptyTitle = "Nenhum favorito ainda",
-                emptySubtitle = "Toque no coração em qualquer faixa para salvar nos favoritos.",
+                emptyTitle = stringResource(R.string.cat_library_empty_favorites_title),
+                emptySubtitle = stringResource(R.string.cat_library_empty_favorites_subtitle),
                 listTestTag = "library_favorites_list",
                 rowTestTagPrefix = "library_favorite",
                 contentBottomPadding = contentBottomPadding
@@ -341,8 +343,8 @@ fun LibraryScreen(
                 onMoreClick = { selectedSongForSheet = it },
                 onClearGenre = {},
                 onSyncClick = null,
-                emptyTitle = "Nenhuma faixa baixada",
-                emptySubtitle = "Baixe faixas, álbuns ou playlists para ouvir sem internet.",
+                emptyTitle = stringResource(R.string.cat_library_empty_downloaded_title),
+                emptySubtitle = stringResource(R.string.cat_library_empty_downloaded_subtitle),
                 listTestTag = "library_downloaded_list",
                 rowTestTagPrefix = "library_downloaded",
                 contentBottomPadding = contentBottomPadding
@@ -478,9 +480,9 @@ fun LibraryScreen(
     // Create playlist dialog
     if (showCreatePlaylistDialog) {
         PlaylistNameDialog(
-            title = "Nova playlist",
+            title = stringResource(R.string.cat_library_new_playlist),
             initialName = "",
-            confirmLabel = "Criar",
+            confirmLabel = stringResource(R.string.cat_action_create),
             inputTestTag = "library_create_playlist_input",
             confirmTestTag = "library_create_playlist_confirm",
             onDismiss = { showCreatePlaylistDialog = false },
@@ -491,7 +493,7 @@ fun LibraryScreen(
         )
     }
 
-    // Playlist options sheet (Renomear / Excluir)
+    // Playlist options sheet (Rename / Delete)
     selectedPlaylistForSheet?.let { playlist ->
         ModalBottomSheet(
             onDismissRequest = { selectedPlaylistForSheet = null },
@@ -517,7 +519,7 @@ fun LibraryScreen(
 
                 SheetActionRow(
                     icon = Icons.Rounded.Edit,
-                    label = "Renomear",
+                    label = stringResource(R.string.cat_action_rename),
                     onClick = {
                         selectedPlaylistForSheet = null
                         playlistToRename = playlist
@@ -526,7 +528,7 @@ fun LibraryScreen(
                 )
                 SheetActionRow(
                     icon = Icons.Rounded.DeleteOutline,
-                    label = "Excluir",
+                    label = stringResource(R.string.cat_action_delete),
                     tint = AmpColors.Error,
                     onClick = {
                         selectedPlaylistForSheet = null
@@ -541,9 +543,9 @@ fun LibraryScreen(
     // Rename playlist dialog
     playlistToRename?.let { playlist ->
         PlaylistNameDialog(
-            title = "Renomear playlist",
+            title = stringResource(R.string.cat_library_rename_playlist),
             initialName = playlist.name,
-            confirmLabel = "Salvar",
+            confirmLabel = stringResource(R.string.cat_action_save),
             inputTestTag = "library_rename_playlist_input",
             confirmTestTag = "library_rename_playlist_confirm",
             onDismiss = { playlistToRename = null },
@@ -562,11 +564,14 @@ fun LibraryScreen(
             titleContentColor = AmpColors.TextPrimary,
             textContentColor = AmpColors.TextSecondary,
             title = {
-                Text(text = "Excluir playlist", style = AmpTextStyles.Headline)
+                Text(
+                    text = stringResource(R.string.cat_library_delete_playlist),
+                    style = AmpTextStyles.Headline
+                )
             },
             text = {
                 Text(
-                    text = "Tem certeza de que deseja excluir \"${playlist.name}\"? Essa ação não pode ser desfeita.",
+                    text = stringResource(R.string.cat_library_delete_playlist_confirm_message, playlist.name),
                     style = AmpTextStyles.Subhead
                 )
             },
@@ -581,7 +586,7 @@ fun LibraryScreen(
                         .testTag("library_delete_playlist_confirm")
                 ) {
                     Text(
-                        text = "Excluir",
+                        text = stringResource(R.string.cat_action_delete),
                         style = AmpTextStyles.Headline,
                         color = AmpColors.Error
                     )
@@ -593,7 +598,7 @@ fun LibraryScreen(
                     modifier = Modifier.defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
                 ) {
                     Text(
-                        text = "Cancelar",
+                        text = stringResource(R.string.cat_action_cancel),
                         style = AmpTextStyles.Subhead,
                         color = AmpColors.TextSecondary
                     )
@@ -670,32 +675,32 @@ private fun SongActionsBottomSheet(
 
             SheetActionRow(
                 icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                label = "Tocar a seguir",
+                label = stringResource(R.string.cat_action_play_next),
                 onClick = onPlayNext,
                 testTag = "library_song_action_play_next"
             )
             SheetActionRow(
                 icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                label = "Adicionar à fila",
+                label = stringResource(R.string.cat_action_add_to_queue),
                 onClick = onAddToQueue,
                 testTag = "library_song_action_add_queue"
             )
             SheetActionRow(
                 icon = Icons.Rounded.AutoAwesome,
-                label = "Criar estação",
+                label = stringResource(R.string.cat_action_start_station),
                 onClick = onStartInstantMix,
                 testTag = "library_song_action_instant_mix"
             )
             SheetActionRow(
                 icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                label = "Adicionar à playlist",
+                label = stringResource(R.string.cat_action_add_to_playlist),
                 onClick = onAddToPlaylist,
                 testTag = "library_song_action_add_playlist"
             )
             if (onGoToAlbum != null) {
                 SheetActionRow(
                     icon = Icons.Rounded.Album,
-                    label = "Ir para o álbum",
+                    label = stringResource(R.string.cat_action_go_to_album),
                     onClick = onGoToAlbum,
                     testTag = "library_song_action_go_to_album"
                 )
@@ -703,14 +708,16 @@ private fun SongActionsBottomSheet(
             if (onGoToArtist != null) {
                 SheetActionRow(
                     icon = Icons.Rounded.Person,
-                    label = "Ir para o artista",
+                    label = stringResource(R.string.cat_action_go_to_artist),
                     onClick = onGoToArtist,
                     testTag = "library_song_action_go_to_artist"
                 )
             }
             SheetActionRow(
                 icon = if (isOfflineOrPending) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
-                label = if (isOfflineOrPending) "Remover download" else "Baixar faixa",
+                label = stringResource(
+                    if (isOfflineOrPending) R.string.cat_action_remove_download else R.string.cat_action_download_track
+                ),
                 tint = if (isOfflineOrPending) AmpColors.Error else AmpColors.TextPrimary,
                 onClick = onToggleDownload,
                 testTag = "library_song_action_download"
@@ -743,7 +750,7 @@ private fun PlaylistPickerBottomSheet(
                 .testTag("library_playlist_picker_sheet")
         ) {
             Text(
-                text = "Adicionar à playlist",
+                text = stringResource(R.string.cat_action_add_to_playlist),
                 style = AmpTextStyles.Headline,
                 color = AmpColors.TextPrimary,
                 modifier = Modifier.padding(horizontal = AmpSpacing.Lg, vertical = AmpSpacing.Xs)
@@ -768,7 +775,7 @@ private fun PlaylistPickerBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
                 ) {
                     Text(
-                        text = "Nenhuma playlist editável disponível.",
+                        text = stringResource(R.string.cat_library_no_editable_playlists),
                         style = AmpTextStyles.Subhead,
                         color = AmpColors.TextSecondary,
                         textAlign = TextAlign.Center
@@ -788,7 +795,10 @@ private fun PlaylistPickerBottomSheet(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "Nova playlist", style = AmpTextStyles.Headline)
+                        Text(
+                            text = stringResource(R.string.cat_library_new_playlist),
+                            style = AmpTextStyles.Headline
+                        )
                     }
                 }
             } else {
@@ -827,7 +837,11 @@ private fun PlaylistPickerBottomSheet(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (playlist.songCount == 1) "1 faixa" else "${playlist.songCount} faixas",
+                                    text = if (playlist.songCount == 1) {
+                                        stringResource(R.string.cat_count_track_one)
+                                    } else {
+                                        stringResource(R.string.cat_count_track_many, playlist.songCount)
+                                    },
                                     style = AmpTextStyles.Footnote.tabular(),
                                     color = AmpColors.TextSecondary
                                 )
@@ -910,7 +924,10 @@ private fun PlaylistNameDialog(
                 singleLine = true,
                 textStyle = AmpTextStyles.Body,
                 placeholder = {
-                    Text(text = "Nome da playlist", style = AmpTextStyles.Body)
+                    Text(
+                        text = stringResource(R.string.cat_library_playlist_name_placeholder),
+                        style = AmpTextStyles.Body
+                    )
                 },
                 shape = AmpRadii.SmallShape,
                 colors = fieldColors,
@@ -940,7 +957,7 @@ private fun PlaylistNameDialog(
                 modifier = Modifier.defaultMinSize(minHeight = AmpSpacing.TouchTargetMin)
             ) {
                 Text(
-                    text = "Cancelar",
+                    text = stringResource(R.string.cat_action_cancel),
                     style = AmpTextStyles.Subhead,
                     color = AmpColors.TextSecondary
                 )
@@ -1007,11 +1024,11 @@ private fun AlbumsGridTab(
 ) {
     if (albums.isEmpty()) {
         LibraryEmptyState(
-            title = syncDiagnostic?.title ?: "Nenhum álbum encontrado",
+            title = syncDiagnostic?.title ?: stringResource(R.string.cat_library_empty_albums_title),
             subtitle = syncDiagnostic?.message
-                ?: "Sincronize sua biblioteca para carregar seus álbuns.",
+                ?: stringResource(R.string.cat_library_empty_albums_subtitle),
             contentBottomPadding = contentBottomPadding,
-            actionLabel = "Atualizar",
+            actionLabel = stringResource(R.string.cat_action_refresh),
             onActionClick = onSyncClick,
             actionEnabled = !isSyncing,
             accentColor = accentColor,
@@ -1069,11 +1086,11 @@ private fun ArtistsListTab(
 ) {
     if (artists.isEmpty()) {
         LibraryEmptyState(
-            title = syncDiagnostic?.title ?: "Nenhum artista encontrado",
+            title = syncDiagnostic?.title ?: stringResource(R.string.cat_library_empty_artists_title),
             subtitle = syncDiagnostic?.message
-                ?: "Seus artistas aparecerão aqui após a sincronização.",
+                ?: stringResource(R.string.cat_library_empty_artists_subtitle),
             contentBottomPadding = contentBottomPadding,
-            actionLabel = "Atualizar",
+            actionLabel = stringResource(R.string.cat_action_refresh),
             onActionClick = onSyncClick,
             actionEnabled = !isSyncing,
             accentColor = accentColor,
@@ -1118,9 +1135,9 @@ private fun ArtistRow(
     onClick: () -> Unit
 ) {
     val albumsLabel = if (artist.albumCount == 1) {
-        "1 álbum"
+        stringResource(R.string.cat_count_album_one)
     } else {
-        "${artist.albumCount} álbuns"
+        stringResource(R.string.cat_count_album_many, artist.albumCount)
     }
 
     Row(
@@ -1130,7 +1147,7 @@ private fun ArtistRow(
             .semantics(mergeDescendants = true) {}
             .clickable(
                 role = Role.Button,
-                onClickLabel = "Abrir artista ${artist.name}",
+                onClickLabel = stringResource(R.string.cat_a11y_open_artist, artist.name),
                 onClick = onClick
             )
             .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Xs)
@@ -1204,10 +1221,10 @@ private fun SongsListTab(
     if (songs.isEmpty()) {
         if (selectedGenre != null) {
             LibraryEmptyState(
-                title = "Nenhuma música em \"$selectedGenre\"",
-                subtitle = "Limpe o filtro de gênero para ver todas as faixas.",
+                title = stringResource(R.string.cat_library_empty_genre_songs_title, selectedGenre),
+                subtitle = stringResource(R.string.cat_library_empty_genre_songs_subtitle),
                 contentBottomPadding = contentBottomPadding,
-                actionLabel = "Limpar filtro",
+                actionLabel = stringResource(R.string.cat_library_clear_filter),
                 onActionClick = onClearGenre,
                 accentColor = accentColor,
                 onAccentColor = onAccentColor
@@ -1217,7 +1234,7 @@ private fun SongsListTab(
                 title = syncDiagnostic?.title ?: emptyTitle,
                 subtitle = syncDiagnostic?.message ?: emptySubtitle,
                 contentBottomPadding = contentBottomPadding,
-                actionLabel = if (onSyncClick != null) "Atualizar" else null,
+                actionLabel = if (onSyncClick != null) stringResource(R.string.cat_action_refresh) else null,
                 onActionClick = onSyncClick,
                 actionEnabled = !isSyncing,
                 accentColor = accentColor,
@@ -1251,7 +1268,7 @@ private fun SongsListTab(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Gênero: $selectedGenre",
+                        text = stringResource(R.string.cat_library_genre_filter_label, selectedGenre),
                         style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
                         color = accentColor
                     )
@@ -1263,7 +1280,7 @@ private fun SongsListTab(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Limpar filtro de gênero",
+                            contentDescription = stringResource(R.string.cat_library_clear_genre_filter_cd),
                             tint = AmpColors.TextSecondary
                         )
                     }
@@ -1271,7 +1288,7 @@ private fun SongsListTab(
             }
         }
 
-        // Quick Tocar & Aleatório actions
+        // Quick Play & Shuffle actions
         item(
             key = "songs_quick_actions",
             contentType = "quick_actions_header"
@@ -1283,7 +1300,11 @@ private fun SongsListTab(
                 verticalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
             ) {
                 Text(
-                    text = if (songs.size == 1) "1 música" else "${songs.size} músicas",
+                    text = if (songs.size == 1) {
+                        stringResource(R.string.cat_count_song_one)
+                    } else {
+                        stringResource(R.string.cat_count_song_many, songs.size)
+                    },
                     style = AmpTextStyles.Footnote.tabular(),
                     color = AmpColors.TextSecondary
                 )
@@ -1311,7 +1332,7 @@ private fun SongsListTab(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Tocar",
+                            text = stringResource(R.string.cat_action_play),
                             style = AmpTextStyles.Headline,
                             maxLines = 1,
                             softWrap = false,
@@ -1340,7 +1361,7 @@ private fun SongsListTab(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Aleatório",
+                            text = stringResource(R.string.cat_action_shuffle),
                             style = AmpTextStyles.Headline,
                             maxLines = 1,
                             softWrap = false,
@@ -1404,11 +1425,11 @@ private fun PlaylistsListTab(
                 onAccentColor = onAccentColor
             )
             LibraryEmptyState(
-                title = syncDiagnostic?.title ?: "Nenhuma playlist encontrada",
+                title = syncDiagnostic?.title ?: stringResource(R.string.cat_library_empty_playlists_title),
                 subtitle = syncDiagnostic?.message
-                    ?: "Crie uma nova playlist ou sincronize suas playlists do servidor.",
+                    ?: stringResource(R.string.cat_library_empty_playlists_subtitle),
                 contentBottomPadding = contentBottomPadding,
-                actionLabel = "Atualizar",
+                actionLabel = stringResource(R.string.cat_action_refresh),
                 onActionClick = onSyncClick,
                 actionEnabled = !isSyncing,
                 accentColor = accentColor,
@@ -1488,7 +1509,10 @@ private fun CreatePlaylistHeaderButton(
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
-        Text(text = "Nova playlist", style = AmpTextStyles.Headline)
+        Text(
+            text = stringResource(R.string.cat_library_new_playlist),
+            style = AmpTextStyles.Headline
+        )
     }
 }
 
@@ -1500,9 +1524,9 @@ private fun PlaylistRow(
     onMoreClick: (() -> Unit)?
 ) {
     val tracksLabel = if (playlist.songCount == 1) {
-        "1 faixa"
+        stringResource(R.string.cat_count_track_one)
     } else {
-        "${playlist.songCount} faixas"
+        stringResource(R.string.cat_count_track_many, playlist.songCount)
     }
     val metaText = if (playlist.durationSeconds > 0) {
         "$tracksLabel · ${formatDurationSeconds(playlist.durationSeconds)}"
@@ -1517,7 +1541,7 @@ private fun PlaylistRow(
             .semantics(mergeDescendants = true) {}
             .clickable(
                 role = Role.Button,
-                onClickLabel = "Abrir playlist ${playlist.name}",
+                onClickLabel = stringResource(R.string.cat_a11y_open_playlist, playlist.name),
                 onClick = onClick
             )
             .padding(
@@ -1567,7 +1591,7 @@ private fun PlaylistRow(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = "Mais ações para ${playlist.name}",
+                    contentDescription = stringResource(R.string.cat_library_playlist_more_cd, playlist.name),
                     tint = AmpColors.TextSecondary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -1597,11 +1621,11 @@ private fun GenresListTab(
 ) {
     if (genres.isEmpty()) {
         LibraryEmptyState(
-            title = syncDiagnostic?.title ?: "Nenhum gênero encontrado",
+            title = syncDiagnostic?.title ?: stringResource(R.string.cat_library_empty_genres_title),
             subtitle = syncDiagnostic?.message
-                ?: "Os gêneros musicais da sua biblioteca aparecerão aqui.",
+                ?: stringResource(R.string.cat_library_empty_genres_subtitle),
             contentBottomPadding = contentBottomPadding,
-            actionLabel = "Atualizar",
+            actionLabel = stringResource(R.string.cat_action_refresh),
             onActionClick = onSyncClick,
             actionEnabled = !isSyncing,
             accentColor = accentColor,
@@ -1643,8 +1667,16 @@ private fun GenreRow(
     genre: Genre,
     onClick: () -> Unit
 ) {
-    val albumsText = if (genre.albumCount == 1) "1 álbum" else "${genre.albumCount} álbuns"
-    val songsText = if (genre.songCount == 1) "1 música" else "${genre.songCount} músicas"
+    val albumsText = if (genre.albumCount == 1) {
+        stringResource(R.string.cat_count_album_one)
+    } else {
+        stringResource(R.string.cat_count_album_many, genre.albumCount)
+    }
+    val songsText = if (genre.songCount == 1) {
+        stringResource(R.string.cat_count_song_one)
+    } else {
+        stringResource(R.string.cat_count_song_many, genre.songCount)
+    }
 
     Row(
         modifier = Modifier
@@ -1653,7 +1685,7 @@ private fun GenreRow(
             .semantics(mergeDescendants = true) {}
             .clickable(
                 role = Role.Button,
-                onClickLabel = "Filtrar músicas de ${genre.name}",
+                onClickLabel = stringResource(R.string.cat_library_filter_genre_cd, genre.name),
                 onClick = onClick
             )
             .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Sm)
@@ -1776,7 +1808,7 @@ private fun LibraryDiagnosticBanner(
                     .testTag("library_diagnostic_retry_button")
             ) {
                 Text(
-                    text = "Atualizar",
+                    text = stringResource(R.string.cat_action_refresh),
                     style = AmpTextStyles.Subhead,
                     color = AmpColors.DefaultAccentLight
                 )
@@ -1788,7 +1820,7 @@ private fun LibraryDiagnosticBanner(
                     .testTag("library_diagnostic_dismiss_button")
             ) {
                 Text(
-                    text = "Dispensar",
+                    text = stringResource(R.string.cat_action_dismiss),
                     style = AmpTextStyles.Subhead,
                     color = AmpColors.TextSecondary
                 )

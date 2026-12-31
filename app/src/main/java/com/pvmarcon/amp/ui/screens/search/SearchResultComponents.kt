@@ -23,12 +23,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Artist
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -60,9 +62,9 @@ internal fun SearchArtistRow(
     onClick: () -> Unit
 ) {
     val albumsLabel = if (artist.albumCount == 1) {
-        "1 álbum"
+        stringResource(R.string.cat_count_album_one)
     } else {
-        "${artist.albumCount} álbuns"
+        stringResource(R.string.cat_count_album_many, artist.albumCount)
     }
 
     Row(
@@ -72,7 +74,7 @@ internal fun SearchArtistRow(
             .semantics(mergeDescendants = true) {}
             .clickable(
                 role = Role.Button,
-                onClickLabel = "Abrir artista ${artist.name}",
+                onClickLabel = stringResource(R.string.cat_a11y_open_artist, artist.name),
                 onClick = onClick
             )
             .padding(horizontal = AmpSpacing.Md, vertical = AmpSpacing.Xs)
@@ -141,14 +143,14 @@ internal fun SearchEmptyResultsState(
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Md))
         Text(
-            text = "Nenhum resultado para \"$query\"",
+            text = stringResource(R.string.cat_search_empty_title, query),
             style = AmpTextStyles.Title3,
             color = AmpColors.TextPrimary,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Xs))
         Text(
-            text = "Tente outro artista, álbum ou faixa.",
+            text = stringResource(R.string.cat_search_empty_subtitle),
             style = AmpTextStyles.Subhead,
             color = AmpColors.TextSecondary,
             textAlign = TextAlign.Center
@@ -195,7 +197,7 @@ internal fun SearchErrorState(
                 .testTag("search_retry_button")
         ) {
             Text(
-                text = "Tentar novamente",
+                text = stringResource(R.string.cat_action_retry),
                 style = AmpTextStyles.Headline
             )
         }

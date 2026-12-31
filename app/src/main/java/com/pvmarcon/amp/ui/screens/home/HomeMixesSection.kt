@@ -30,10 +30,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.GeneratedMix
 import com.pvmarcon.amp.domain.model.MixCategory
 import com.pvmarcon.amp.ui.components.ArtworkImage
@@ -81,7 +83,7 @@ private val EditorialMixStyles = listOf(
 )
 
 /**
- * Editorial 3:4 personalized mixes shelf ("Mixes para você").
+ * Editorial 3:4 personalized mixes shelf ("Mixes for you").
  */
 @Composable
 fun HomeMixesSection(
@@ -97,7 +99,7 @@ fun HomeMixesSection(
         verticalArrangement = Arrangement.spacedBy(AmpSpacing.Sm)
     ) {
         Text(
-            text = "Mixes para você",
+            text = stringResource(R.string.cat_home_mixes_section_title),
             style = AmpTextStyles.Title2,
             color = AmpColors.TextPrimary,
             modifier = Modifier.padding(horizontal = AmpSpacing.Md)
@@ -139,13 +141,13 @@ private fun EditorialMixCard(
         }
         EditorialMixStyles[(styleIndex + offset) % EditorialMixStyles.size]
     }
-    val categoryLabel = remember(mix.category) {
-        when (mix.category) {
-            MixCategory.DAILY_MIX -> "Mix diário"
-            MixCategory.REDISCOVERY -> "Redescoberta"
-            MixCategory.ARTIST_FOCUS -> "Foco no artista"
-        }
+    val categoryLabel = when (mix.category) {
+        MixCategory.DAILY_MIX -> stringResource(R.string.cat_home_mix_category_daily)
+        MixCategory.REDISCOVERY -> stringResource(R.string.cat_home_mix_category_rediscovery)
+        MixCategory.ARTIST_FOCUS -> stringResource(R.string.cat_home_mix_category_artist_focus)
     }
+    val mixTitle = localizedMixTitle(mix)
+    val mixSubtitle = localizedMixSubtitle(mix)
 
     Column(
         modifier = Modifier
@@ -165,7 +167,7 @@ private fun EditorialMixCard(
             .semantics(mergeDescendants = true) {}
             .clickable(
                 role = Role.Button,
-                onClickLabel = "Tocar ${mix.title}",
+                onClickLabel = stringResource(R.string.cat_home_mix_play_cd, mixTitle),
                 onClick = onClick
             )
             .padding(AmpSpacing.Sm)
@@ -212,19 +214,60 @@ private fun EditorialMixCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = mix.title,
+                text = mixTitle,
                 style = AmpTextStyles.Headline,
                 color = AmpColors.TextPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = mix.subtitle,
+                text = mixSubtitle,
                 style = AmpTextStyles.Footnote,
                 color = AmpColors.TextSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun localizedMixTitle(mix: GeneratedMix): String = when (mix.category) {
+    MixCategory.DAILY_MIX -> stringResource(R.string.cat_home_mix_title_daily)
+    MixCategory.REDISCOVERY -> stringResource(R.string.cat_home_mix_title_rediscovery)
+    MixCategory.ARTIST_FOCUS -> {
+        val artistName = mix.focusArtistName?.takeIf { it.isNotBlank() }
+        if (artistName != null) {
+            stringResource(R.string.cat_home_mix_title_artist_focus, artistName)
+        } else {
+            mix.title
+        }
+    }
+}
+
+@Composable
+private fun localizedMixSubtitle(mix: GeneratedMix): String = when (mix.category) {
+    MixCategory.DAILY_MIX -> when (mix.featuredArtists.size) {
+        0 -> stringResource(R.string.cat_home_mix_subtitle_picked)
+        1 -> stringResource(R.string.cat_home_mix_subtitle_featuring_1, mix.featuredArtists[0])
+        2 -> stringResource(
+            R.string.cat_home_mix_subtitle_featuring_2,
+            mix.featuredArtists[0],
+            mix.featuredArtists[1]
+        )
+        else -> stringResource(
+            R.string.cat_home_mix_subtitle_featuring_more,
+            mix.featuredArtists[0],
+            mix.featuredArtists[1]
+        )
+    }
+    MixCategory.REDISCOVERY -> stringResource(R.string.cat_home_mix_subtitle_rediscovery)
+    MixCategory.ARTIST_FOCUS -> {
+        val artistName = mix.focusArtistName?.takeIf { it.isNotBlank() }
+        if (artistName != null) {
+            stringResource(R.string.cat_home_mix_subtitle_artist_focus, artistName)
+        } else {
+            mix.subtitle
         }
     }
 }

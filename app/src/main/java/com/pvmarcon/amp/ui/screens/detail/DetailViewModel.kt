@@ -1,7 +1,10 @@
 package com.pvmarcon.amp.ui.screens.detail
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Album
 import com.pvmarcon.amp.domain.model.Artist
 import com.pvmarcon.amp.domain.model.DownloadStatus
@@ -12,7 +15,9 @@ import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.OfflineRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.player.AmpPlayerController
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,11 +71,15 @@ private fun List<Song>.withDownloadStatus(downloadedIds: Set<String>): List<Song
 
 @HiltViewModel
 class AlbumDetailViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository,
     private val offlineRepository: OfflineRepository,
     private val playerController: AmpPlayerController
 ) : ViewModel() {
+
+    private fun localizedString(@StringRes resId: Int, vararg args: Any): String =
+        AppLocaleHelper.localizedContext(appContext).getString(resId, *args)
 
     private val _uiState = MutableStateFlow(AlbumDetailUiState())
     val uiState: StateFlow<AlbumDetailUiState> = _uiState.asStateFlow()
@@ -123,7 +132,7 @@ class AlbumDetailViewModel @Inject constructor(
                         state.copy(
                             isLoading = false,
                             album = null,
-                            errorMessage = "Não foi possível carregar este álbum. Verifique sua conexão e tente novamente."
+                            errorMessage = localizedString(R.string.cat_detail_error_load_album)
                         )
                     }
                 }
@@ -182,13 +191,13 @@ class AlbumDetailViewModel @Inject constructor(
         viewModelScope.launch {
             if (state.allDownloaded) {
                 offlineRepository.removeDownload(album.songs.map { it.id })
-                    .onSuccess { onMessage("Download do álbum removido") }
-                    .onFailure { onMessage("Não foi possível remover o download do álbum.") }
+                    .onSuccess { onMessage(localizedString(R.string.cat_detail_msg_album_download_removed)) }
+                    .onFailure { onMessage(localizedString(R.string.cat_detail_msg_album_download_remove_error)) }
             } else {
                 _uiState.update { it.copy(isDownloading = true) }
                 offlineRepository.downloadAlbum(album.id)
-                    .onSuccess { onMessage("Álbum baixado para uso offline") }
-                    .onFailure { onMessage("Não foi possível baixar o álbum.") }
+                    .onSuccess { onMessage(localizedString(R.string.cat_detail_msg_album_downloaded)) }
+                    .onFailure { onMessage(localizedString(R.string.cat_detail_msg_album_download_error)) }
                 _uiState.update { it.copy(isDownloading = false) }
             }
         }
@@ -200,12 +209,12 @@ class AlbumDetailViewModel @Inject constructor(
         viewModelScope.launch {
             if (isDownloaded) {
                 offlineRepository.removeDownload(listOf(song.id))
-                    .onSuccess { onMessage("Download removido") }
-                    .onFailure { onMessage("Não foi possível remover o download.") }
+                    .onSuccess { onMessage(localizedString(R.string.cat_detail_msg_track_download_removed)) }
+                    .onFailure { onMessage(localizedString(R.string.cat_detail_msg_track_download_remove_error)) }
             } else {
                 offlineRepository.requestDownload(listOf(song.id))
-                    .onSuccess { onMessage("Faixa baixada para uso offline") }
-                    .onFailure { onMessage("Não foi possível baixar a faixa.") }
+                    .onSuccess { onMessage(localizedString(R.string.cat_detail_msg_track_downloaded)) }
+                    .onFailure { onMessage(localizedString(R.string.cat_detail_msg_track_download_error)) }
             }
         }
     }
@@ -213,8 +222,8 @@ class AlbumDetailViewModel @Inject constructor(
     fun addSongToPlaylist(playlist: Playlist, song: Song, onMessage: (String) -> Unit) {
         viewModelScope.launch {
             libraryRepository.addSongsToPlaylist(playlist.id, listOf(song.id))
-                .onSuccess { onMessage("Adicionada a \"${playlist.name}\"") }
-                .onFailure { onMessage("Não foi possível adicionar à playlist.") }
+                .onSuccess { onMessage(localizedString(R.string.cat_detail_msg_added_to_playlist, playlist.name)) }
+                .onFailure { onMessage(localizedString(R.string.cat_detail_msg_add_to_playlist_error)) }
         }
     }
 
@@ -234,9 +243,13 @@ class AlbumDetailViewModel @Inject constructor(
 
 @HiltViewModel
 class ArtistDetailViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository
 ) : ViewModel() {
+
+    private fun localizedString(@StringRes resId: Int): String =
+        AppLocaleHelper.localizedContext(appContext).getString(resId)
 
     private val _uiState = MutableStateFlow(ArtistDetailUiState())
     val uiState: StateFlow<ArtistDetailUiState> = _uiState.asStateFlow()
@@ -260,7 +273,7 @@ class ArtistDetailViewModel @Inject constructor(
                     _uiState.value = ArtistDetailUiState(
                         isLoading = false,
                         artist = null,
-                        errorMessage = "Não foi possível carregar este artista. Verifique sua conexão e tente novamente."
+                        errorMessage = localizedString(R.string.cat_detail_error_load_artist)
                     )
                 }
         }
@@ -272,11 +285,15 @@ class ArtistDetailViewModel @Inject constructor(
 
 @HiltViewModel
 class PlaylistDetailViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository,
     private val offlineRepository: OfflineRepository,
     private val playerController: AmpPlayerController
 ) : ViewModel() {
+
+    private fun localizedString(@StringRes resId: Int, vararg args: Any): String =
+        AppLocaleHelper.localizedContext(appContext).getString(resId, *args)
 
     private val _uiState = MutableStateFlow(PlaylistDetailUiState())
     val uiState: StateFlow<PlaylistDetailUiState> = _uiState.asStateFlow()
@@ -329,7 +346,7 @@ class PlaylistDetailViewModel @Inject constructor(
                         state.copy(
                             isLoading = false,
                             playlist = null,
-                            errorMessage = "Não foi possível carregar esta playlist. Verifique sua conexão e tente novamente."
+                            errorMessage = localizedString(R.string.cat_detail_error_load_playlist)
                         )
                     }
                 }
@@ -388,13 +405,13 @@ class PlaylistDetailViewModel @Inject constructor(
         viewModelScope.launch {
             if (state.allDownloaded) {
                 offlineRepository.removeDownload(playlist.songs.map { it.id })
-                    .onSuccess { onMessage("Download da playlist removido") }
-                    .onFailure { onMessage("Não foi possível remover o download da playlist.") }
+                    .onSuccess { onMessage(localizedString(R.string.cat_detail_msg_playlist_download_removed)) }
+                    .onFailure { onMessage(localizedString(R.string.cat_detail_msg_playlist_download_remove_error)) }
             } else {
                 _uiState.update { it.copy(isDownloading = true) }
                 offlineRepository.downloadPlaylist(playlist.id)
-                    .onSuccess { onMessage("Playlist baixada para uso offline") }
-                    .onFailure { onMessage("Não foi possível baixar a playlist.") }
+                    .onSuccess { onMessage(localizedString(R.string.cat_detail_msg_playlist_downloaded)) }
+                    .onFailure { onMessage(localizedString(R.string.cat_detail_msg_playlist_download_error)) }
                 _uiState.update { it.copy(isDownloading = false) }
             }
         }
@@ -406,12 +423,12 @@ class PlaylistDetailViewModel @Inject constructor(
         viewModelScope.launch {
             if (isDownloaded) {
                 offlineRepository.removeDownload(listOf(song.id))
-                    .onSuccess { onMessage("Download removido") }
-                    .onFailure { onMessage("Não foi possível remover o download.") }
+                    .onSuccess { onMessage(localizedString(R.string.cat_detail_msg_track_download_removed)) }
+                    .onFailure { onMessage(localizedString(R.string.cat_detail_msg_track_download_remove_error)) }
             } else {
                 offlineRepository.requestDownload(listOf(song.id))
-                    .onSuccess { onMessage("Faixa baixada para uso offline") }
-                    .onFailure { onMessage("Não foi possível baixar a faixa.") }
+                    .onSuccess { onMessage(localizedString(R.string.cat_detail_msg_track_downloaded)) }
+                    .onFailure { onMessage(localizedString(R.string.cat_detail_msg_track_download_error)) }
             }
         }
     }
@@ -419,8 +436,8 @@ class PlaylistDetailViewModel @Inject constructor(
     fun addSongToPlaylist(playlist: Playlist, song: Song, onMessage: (String) -> Unit) {
         viewModelScope.launch {
             libraryRepository.addSongsToPlaylist(playlist.id, listOf(song.id))
-                .onSuccess { onMessage("Adicionada a \"${playlist.name}\"") }
-                .onFailure { onMessage("Não foi possível adicionar à playlist.") }
+                .onSuccess { onMessage(localizedString(R.string.cat_detail_msg_added_to_playlist, playlist.name)) }
+                .onFailure { onMessage(localizedString(R.string.cat_detail_msg_add_to_playlist_error)) }
         }
     }
 
@@ -442,10 +459,10 @@ class PlaylistDetailViewModel @Inject constructor(
                             )
                         )
                     }
-                    onMessage("Faixa removida da playlist")
+                    onMessage(localizedString(R.string.cat_detail_msg_track_removed_from_playlist))
                 }
                 .onFailure {
-                    onMessage("Não foi possível remover a faixa da playlist.")
+                    onMessage(localizedString(R.string.cat_detail_msg_track_remove_from_playlist_error))
                 }
         }
     }
@@ -460,10 +477,10 @@ class PlaylistDetailViewModel @Inject constructor(
                     _uiState.update { state ->
                         state.copy(playlist = state.playlist?.copy(name = trimmed))
                     }
-                    onMessage("Playlist renomeada")
+                    onMessage(localizedString(R.string.cat_detail_msg_playlist_renamed))
                 }
                 .onFailure {
-                    onMessage("Não foi possível renomear a playlist.")
+                    onMessage(localizedString(R.string.cat_detail_msg_playlist_rename_error))
                 }
         }
     }
@@ -474,7 +491,7 @@ class PlaylistDetailViewModel @Inject constructor(
         viewModelScope.launch {
             libraryRepository.deletePlaylist(playlist.id)
                 .onSuccess { onDeleted() }
-                .onFailure { onMessage("Não foi possível excluir a playlist.") }
+                .onFailure { onMessage(localizedString(R.string.cat_detail_msg_playlist_delete_error)) }
         }
     }
 

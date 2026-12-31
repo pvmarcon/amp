@@ -27,10 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Song
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -102,13 +104,13 @@ internal fun SearchTrackActionsSheet(
 
             SearchSheetActionRow(
                 icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                label = "Tocar a seguir",
+                label = stringResource(R.string.cat_action_play_next),
                 onClick = onPlayNext,
                 testTag = "search_track_action_play_next"
             )
             SearchSheetActionRow(
                 icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                label = "Adicionar à fila",
+                label = stringResource(R.string.cat_action_add_to_queue),
                 onClick = onAddToQueue,
                 testTag = "search_track_action_add_queue"
             )
@@ -117,7 +119,7 @@ internal fun SearchTrackActionsSheet(
             if (albumId != null) {
                 SearchSheetActionRow(
                     icon = Icons.Rounded.Album,
-                    label = "Ir para o álbum",
+                    label = stringResource(R.string.cat_action_go_to_album),
                     onClick = { onOpenAlbum(albumId) },
                     testTag = "search_track_action_open_album"
                 )
@@ -127,7 +129,7 @@ internal fun SearchTrackActionsSheet(
             if (artistId != null) {
                 SearchSheetActionRow(
                     icon = Icons.Rounded.Person,
-                    label = "Ir para o artista",
+                    label = stringResource(R.string.cat_action_go_to_artist),
                     onClick = { onOpenArtist(artistId) },
                     testTag = "search_track_action_open_artist"
                 )
@@ -135,7 +137,7 @@ internal fun SearchTrackActionsSheet(
 
             SearchSheetActionRow(
                 icon = Icons.Rounded.Radio,
-                label = "Criar estação",
+                label = stringResource(R.string.cat_action_start_station),
                 onClick = onStartInstantMix,
                 testTag = "search_track_action_instant_mix"
             )

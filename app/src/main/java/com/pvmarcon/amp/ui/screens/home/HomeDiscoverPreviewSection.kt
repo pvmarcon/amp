@@ -28,10 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.ExternalRecommendation
 import com.pvmarcon.amp.ui.components.ArtworkImage
 import com.pvmarcon.amp.ui.theme.AmpColors
@@ -43,8 +45,8 @@ private val DiscoverCardWidth = 256.dp
 private val DiscoverArtworkSize = 64.dp
 
 /**
- * Compact editorial preview shelf ("Para descobrir") surfacing up to 4 external recommendations
- * with a 1-tap slskd search CTA and a "Ver todos" link to the full Discover tab.
+ * Compact editorial preview shelf ("Discover") surfacing up to 4 external recommendations
+ * with a 1-tap slskd search CTA and a "See all" link to the full Discover tab.
  */
 @Composable
 fun HomeDiscoverPreviewSection(
@@ -69,7 +71,7 @@ fun HomeDiscoverPreviewSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Para descobrir",
+                text = stringResource(R.string.cat_home_discover_title),
                 style = AmpTextStyles.Title2,
                 color = AmpColors.TextPrimary
             )
@@ -81,7 +83,7 @@ fun HomeDiscoverPreviewSection(
                     .testTag("home_discover_see_all")
             ) {
                 Text(
-                    text = "Ver todos",
+                    text = stringResource(R.string.cat_home_discover_see_all),
                     style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
                     color = accentColor
                 )
@@ -122,7 +124,10 @@ private fun DiscoverPreviewCard(
             .border(1.dp, AmpColors.Hairline, AmpRadii.MediumShape)
             .clickable(
                 role = Role.Button,
-                onClickLabel = "Buscar ${recommendation.albumTitle} no slskd",
+                onClickLabel = stringResource(
+                    R.string.cat_home_discover_search_slskd_cd,
+                    recommendation.albumTitle
+                ),
                 onClick = onSearchSlskd
             )
             .testTag("home_discover_card_${recommendation.id}")
@@ -137,7 +142,10 @@ private fun DiscoverPreviewCard(
             ArtworkImage(
                 coverArtId = null,
                 coverArtUrl = recommendation.coverArtUrl,
-                contentDescription = "Capa de ${recommendation.albumTitle}",
+                contentDescription = stringResource(
+                    R.string.cat_a11y_album_cover,
+                    recommendation.albumTitle
+                ),
                 cornerRadius = AmpRadii.Small,
                 modifier = Modifier.size(DiscoverArtworkSize)
             )
@@ -194,7 +202,7 @@ private fun DiscoverPreviewCard(
             )
             Spacer(modifier = Modifier.width(AmpSpacing.Xs))
             Text(
-                text = "Buscar no slskd",
+                text = stringResource(R.string.cat_home_discover_search_slskd),
                 style = AmpTextStyles.Footnote.copy(fontWeight = FontWeight.SemiBold),
                 color = accentColor
             )

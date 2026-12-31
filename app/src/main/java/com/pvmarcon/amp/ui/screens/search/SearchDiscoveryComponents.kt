@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.domain.model.Genre
 import com.pvmarcon.amp.ui.theme.AmpColors
 import com.pvmarcon.amp.ui.theme.AmpRadii
@@ -92,7 +94,7 @@ internal fun SearchDiscoveryContent(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Buscas recentes",
+                        text = stringResource(R.string.cat_search_recent_title),
                         style = AmpTextStyles.Title2,
                         color = AmpColors.TextPrimary
                     )
@@ -106,7 +108,7 @@ internal fun SearchDiscoveryContent(
                             .testTag("search_history_clear")
                     ) {
                         Text(
-                            text = "Limpar",
+                            text = stringResource(R.string.cat_action_clear),
                             style = AmpTextStyles.Subhead.copy(fontWeight = FontWeight.SemiBold),
                             color = accentColor
                         )
@@ -137,7 +139,7 @@ internal fun SearchDiscoveryContent(
                 contentType = "section_header"
             ) {
                 SearchSectionHeader(
-                    title = "Explorar gêneros",
+                    title = stringResource(R.string.cat_search_browse_genres),
                     modifier = Modifier.padding(
                         top = if (recentSearches.isNotEmpty()) AmpSpacing.Md else 0.dp
                     )
@@ -195,7 +197,7 @@ internal fun RecentSearchRow(
                 .semantics(mergeDescendants = true) {}
                 .clickable(
                     role = Role.Button,
-                    onClickLabel = "Buscar $query",
+                    onClickLabel = stringResource(R.string.cat_search_recent_query_cd, query),
                     onClick = onClick
                 )
                 .padding(vertical = AmpSpacing.Xs)
@@ -226,7 +228,7 @@ internal fun RecentSearchRow(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
-                contentDescription = "Remover $query das buscas recentes",
+                contentDescription = stringResource(R.string.cat_search_recent_remove_cd, query),
                 tint = AmpColors.TextSecondary,
                 modifier = Modifier.size(18.dp)
             )
@@ -242,9 +244,9 @@ internal fun GenreDiscoveryCard(
 ) {
     val topTint = remember(genre.name) { genreGradientTopColor(genre.name) }
     val trackCountLabel = if (genre.songCount == 1) {
-        "1 música"
+        stringResource(R.string.cat_count_song_one)
     } else {
-        "${genre.songCount} músicas"
+        stringResource(R.string.cat_count_song_many, genre.songCount)
     }
 
     Box(
@@ -264,7 +266,7 @@ internal fun GenreDiscoveryCard(
             .semantics(mergeDescendants = true) {}
             .clickable(
                 role = Role.Button,
-                onClickLabel = "Explorar gênero ${genre.name}",
+                onClickLabel = stringResource(R.string.cat_search_browse_genre_cd, genre.name),
                 onClick = onClick
             )
             .padding(AmpSpacing.Sm)
@@ -330,14 +332,14 @@ internal fun SearchIdleState(contentBottomPadding: Dp) {
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Md))
         Text(
-            text = "Buscar na biblioteca",
+            text = stringResource(R.string.cat_search_idle_title),
             style = AmpTextStyles.Title3,
             color = AmpColors.TextPrimary,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(AmpSpacing.Xs))
         Text(
-            text = "Encontre artistas, álbuns e músicas instantaneamente.",
+            text = stringResource(R.string.cat_search_idle_subtitle),
             style = AmpTextStyles.Subhead,
             color = AmpColors.TextSecondary,
             textAlign = TextAlign.Center

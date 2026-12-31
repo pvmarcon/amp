@@ -1,7 +1,10 @@
 package com.pvmarcon.amp.ui.screens.search
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pvmarcon.amp.R
 import com.pvmarcon.amp.data.local.prefs.SearchHistoryStore
 import com.pvmarcon.amp.domain.model.Genre
 import com.pvmarcon.amp.domain.model.SearchResults
@@ -10,7 +13,9 @@ import com.pvmarcon.amp.domain.repository.LibraryRepository
 import com.pvmarcon.amp.domain.repository.OfflineRepository
 import com.pvmarcon.amp.domain.repository.ServerRepository
 import com.pvmarcon.amp.player.AmpPlayerController
+import com.pvmarcon.amp.ui.locale.AppLocaleHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,12 +47,16 @@ data class SearchUiState(
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class SearchViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val libraryRepository: LibraryRepository,
     private val serverRepository: ServerRepository,
     private val offlineRepository: OfflineRepository,
     private val playerController: AmpPlayerController,
     private val searchHistoryStore: SearchHistoryStore
 ) : ViewModel() {
+
+    private fun localizedString(@StringRes resId: Int): String =
+        AppLocaleHelper.localizedContext(appContext).getString(resId)
 
     private data class QueryRequest(
         val text: String,
@@ -202,7 +211,7 @@ class SearchViewModel @Inject constructor(
                 throw e
             } catch (_: Exception) {
                 _uiState.update {
-                    it.copy(errorMessage = "Não foi possível reproduzir o álbum. Tente novamente.")
+                    it.copy(errorMessage = localizedString(R.string.cat_error_play_album))
                 }
             }
         }
@@ -218,7 +227,7 @@ class SearchViewModel @Inject constructor(
                 throw e
             } catch (_: Exception) {
                 _uiState.update {
-                    it.copy(errorMessage = "Não foi possível adicionar o álbum à fila. Tente novamente.")
+                    it.copy(errorMessage = localizedString(R.string.cat_error_add_album_queue))
                 }
             }
         }
@@ -230,14 +239,14 @@ class SearchViewModel @Inject constructor(
                 val result = offlineRepository.downloadAlbum(albumId)
                 if (result.isFailure) {
                     _uiState.update {
-                        it.copy(errorMessage = "Não foi possível iniciar o download do álbum. Tente novamente.")
+                        it.copy(errorMessage = localizedString(R.string.cat_error_download_album))
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 _uiState.update {
-                    it.copy(errorMessage = "Não foi possível iniciar o download do álbum. Tente novamente.")
+                    it.copy(errorMessage = localizedString(R.string.cat_error_download_album))
                 }
             }
         }
@@ -305,7 +314,7 @@ class SearchViewModel @Inject constructor(
                     it.copy(
                         isSearching = false,
                         hasSearched = true,
-                        errorMessage = "Não foi possível concluir a busca. Verifique sua conexão e tente novamente."
+                        errorMessage = localizedString(R.string.cat_search_error_generic)
                     )
                 }
             }
